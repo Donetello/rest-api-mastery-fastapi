@@ -132,6 +132,12 @@ def test_schema_limits_and_fields_match_the_brief():
     assert "errors" not in schemas["Problem"]["required"]
 
 
+def test_patch_body_has_no_defaults():
+    """A default means "used when left out", which contradicts "only the fields you send change"."""
+    properties = contract()["components"]["schemas"]["TaskUpdate"]["properties"]
+    assert [name for name, schema in properties.items() if "default" in schema] == []
+
+
 def test_security_scheme_is_oauth2_password_flow():
     scheme = contract()["components"]["securitySchemes"]["OAuth2PasswordBearer"]
     assert scheme["type"] == "oauth2"
@@ -148,4 +154,5 @@ def test_creating_resources_returns_a_location_header():
 def test_lab_serves_the_contract_over_http(api):
     resp = api.get("/openapi.yaml")
     assert resp.status_code == 200
+    assert resp.headers["content-type"] == "text/plain; charset=utf-8"
     assert yaml.safe_load(resp.text)["info"]["title"]

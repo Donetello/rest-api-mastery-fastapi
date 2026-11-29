@@ -376,8 +376,8 @@ paths:
           $ref: "#/components/responses/NotReady"
 
 components:
+  # [paste: security-scheme]
   securitySchemes:
-    # [paste: security-scheme]
     OAuth2PasswordBearer:
       type: oauth2
       description: 'Log in at /auth/login, then send the access token as "Authorization: Bearer <token>".'
@@ -386,8 +386,8 @@ components:
           tokenUrl: /api/v1/auth/login
           scopes: {}
 
+  # [paste: list-query-parameters]
   parameters:
-    # [paste: list-query-parameters]
     Limit:
       name: limit
       in: query
@@ -605,7 +605,23 @@ components:
     TaskUpdate:
       description: Every field is optional. Only the fields you send change.
       type: object
-      properties: *task_fields
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: [string, "null"]
+          maxLength: 2000
+        status:
+          type: string
+          enum: [todo, in_progress, done]
+        priority:
+          type: string
+          enum: [low, medium, high]
+        due_date:
+          type: [string, "null"]
+          format: date
     TaskReplace:
       description: Same fields as TaskCreate. Fields you leave out go back to their defaults.
       type: object

@@ -59,10 +59,15 @@ def load_check_config(folder: Path) -> dict:
 
 
 @contextmanager
-def running_lab(n: int, *, overlay_starter_of: int | None = None) -> Iterator[str]:
-    """Start lab n from a temp copy and yield its base URL, e.g. http://127.0.0.1:53124."""
+def running_lab(
+    n: int, *, overlay_starter_of: int | None = None, env: dict[str, str] | None = None
+) -> Iterator[str]:
+    """Start lab n from a temp copy and yield its base URL, e.g. http://127.0.0.1:53124.
+
+    `env` adds or overrides environment variables for the lab's process.
+    """
     with ExitStack() as stack:
-        folder, env = stack.enter_context(_lab_copy(n, overlay_starter_of))
+        folder, env = stack.enter_context(_lab_copy(n, overlay_starter_of, env))
         config = load_check_config(folder)
         mode = config["mode"]
         process = None
@@ -83,14 +88,17 @@ def running_lab(n: int, *, overlay_starter_of: int | None = None) -> Iterator[st
         yield url
 
 
-def run_in_lab(n: int, args: list[str], *, with_services: bool = True) -> subprocess.CompletedProcess:
+def run_in_lab(
+    n: int, args: list[str], *, with_services: bool = True, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess:
     """Run a command (for example the lab's own pytest suite) in a fresh temp copy of lab n.
 
     With with_services=True and a compose.yaml present, the services listed in lab.toml
     are started first (and migrations applied if migrate = true), and removed afterwards.
+    `env` adds or overrides environment variables for the command.
     """
     with ExitStack() as stack:
-        folder, env = stack.enter_context(_lab_copy(n, None))
+        folder, env = stack.enter_context(_lab_copy(n, None, env))
         if with_services and (folder / "compose.yaml").is_file():
             stack.callback(_compose_down, folder, env)
             _prepare_services(folder, env, load_check_config(folder))
@@ -107,7 +115,9 @@ def run_in_lab(n: int, args: list[str], *, with_services: bool = True) -> subpro
 
 
 @contextmanager
-def _lab_copy(n: int, overlay_starter_of: int | None) -> Iterator[tuple[Path, dict[str, str]]]:
+def _lab_copy(
+    n: int, overlay_starter_of: int | None, extra_env: dict[str, str] | None
+) -> Iterator[tuple[Path, dict[str, str]]]:
     """Copy lab n (plus another lab's starter/ on top) to a temp dir; yield it and its env."""
     temp_root = Path(tempfile.mkdtemp(prefix=f"lab{n:02d}-"))
     try:
@@ -118,7 +128,7 @@ def _lab_copy(n: int, overlay_starter_of: int | None) -> Iterator[tuple[Path, di
             shutil.copytree(starter, folder, dirs_exist_ok=True, ignore=SKIPPED_WHEN_COPYING)
         if (folder / ".env.example").is_file():
             shutil.copyfile(folder / ".env.example", folder / ".env")
-        yield folder, _lab_environment(n)
+        yield folder, {**_lab_environment(n), **(extra_env or {})}
     finally:
         _remove_tree(temp_root)
 

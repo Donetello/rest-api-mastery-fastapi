@@ -15,6 +15,12 @@ from pathlib import Path
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = Path(self.path.removeprefix("/file/"))
+        if self.path.startswith("/env/"):
+            value = os.environ.get(self.path.removeprefix("/env/"), "")
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(value.encode())
+            return
         found = self.path == "/health" or (self.path.startswith("/file/") and path.is_file())
         body = b"ok" if self.path == "/health" else path.read_bytes() if found else b""
         self.send_response(200 if found else 404)
@@ -79,3 +85,13 @@ def test_running_lab_overlays_starter_without_copying_it(fake_labs):
         assert httpx.get(url + "/file/extra.txt").text == "prepared"
     with harness.running_lab(99) as url:
         assert httpx.get(url + "/file/starter/extra.txt").status_code == 404
+
+
+def test_env_argument_reaches_the_lab_process(fake_labs):
+    with harness.running_lab(99, env={"SELFCHECK_VALUE": "from-the-check"}) as url:
+        assert httpx.get(url + "/env/SELFCHECK_VALUE").text == "from-the-check"
+    result = harness.run_in_lab(
+        99, ["python", "-c", "import os; print(os.environ['SELFCHECK_VALUE'])"],
+        with_services=False, env={"SELFCHECK_VALUE": "from-the-check"},
+    )
+    assert result.stdout.strip() == "from-the-check"

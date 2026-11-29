@@ -23,9 +23,15 @@ def clean_title(title: str) -> str:
     return title
 
 
-def reject_nul(text: str | None) -> str | None:
-    """PostgreSQL cannot store NUL; answer 422 here instead of failing with a 500 later."""
-    if text is not None and "\x00" in text:
+def reject_unstorable_text(text: str | None) -> str | None:
+    """PostgreSQL cannot store NUL or lone surrogates: answer 422 here, not 500 later."""
+    if text is None:
+        return text
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("must not contain invalid characters") from None
+    if "\x00" in text:
         raise ValueError("must not contain the NUL character")
     return text
 
@@ -46,8 +52,8 @@ class TaskCreate(BaseModel):
 
     @field_validator("title", "description")
     @classmethod
-    def no_nul_characters(cls, text: str | None) -> str | None:
-        return reject_nul(text)
+    def no_unstorable_characters(cls, text: str | None) -> str | None:
+        return reject_unstorable_text(text)
 
     @field_validator("due_date")
     @classmethod
@@ -86,8 +92,8 @@ class TaskUpdate(BaseModel):
 
     @field_validator("title", "description")
     @classmethod
-    def no_nul_characters(cls, text: str | None) -> str | None:
-        return reject_nul(text)
+    def no_unstorable_characters(cls, text: str | None) -> str | None:
+        return reject_unstorable_text(text)
 
 
 class TaskRead(BaseModel):

@@ -1,13 +1,13 @@
 services:
   db:
-    image: postgres:19
+    image: postgres:18
     environment:
       # Dummy credentials for local development only.
       POSTGRES_USER: taskapi
       POSTGRES_PASSWORD: taskapi
       POSTGRES_DB: taskapi
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:

@@ -118,7 +118,13 @@ def test_health_still_ok(api):
 
 
 def test_awkward_input_gives_4xx_never_500(api):
-    for body in ({"title": "a\u0000b"}, {"title": "x", "description": "a\u0000b"}):
-        assert 400 <= api.post("/api/v1/tasks", json=body).status_code < 500
+    # Sent as raw JSON text: the escapes become a NUL and a lone surrogate on the server.
+    for escaped in ("a\\u0000b", "a\\ud800b"):
+        for raw in ('{"title": "%s"}' % escaped, '{"title": "x", "description": "%s"}' % escaped):
+            resp = api.post("/api/v1/tasks", content=raw, headers={"content-type": "application/json"})
+            assert resp.status_code == 422, (raw, resp.text)
+    for raw in ('{"title": "x", "status": "a%s"}' % ("\\ud800"), '{"title": "x", "a%s": 1}' % ("\\ud800")):
+        resp = api.post("/api/v1/tasks", content=raw, headers={"content-type": "application/json"})
+        assert resp.status_code == 422, (raw, resp.text)
     for task_id in ("0", "-1", "99999999999999999999", "abc"):
         assert 400 <= api.get(f"/api/v1/tasks/{task_id}").status_code < 500

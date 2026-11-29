@@ -11,14 +11,14 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running.
 
 | File | Purpose |
 |---|---|
-| `compose.yaml` | Service `db`: PostgreSQL 19 with a healthcheck, a named volume `db-data` and the port `${DB_PORT:-5432}:5432`. User, password and database are all `taskapi`: dummy credentials for local development, never for anything real |
+| `compose.yaml` | Service `db`: PostgreSQL 18 with a healthcheck, a named volume `db-data` and the port `127.0.0.1:${DB_PORT:-5432}:5432` (published on the loopback interface only, so the dummy credentials are not reachable from other machines). User, password and database are all `taskapi`: dummy credentials for local development, never for anything real |
 | `app/config.py` | New settings `db_port` and `database_url`; when `DATABASE_URL` is not set, the URL is built from `DB_PORT` as `postgresql+asyncpg://taskapi:taskapi@localhost:<db_port>/taskapi` |
 | `app/db/base.py` | `Base`, the parent of every table class |
 | `app/db/session.py` | The async `engine`, `SessionFactory` and `get_session()`, which hands one session to each request that asks for it |
 | `app/models/task.py` | The `Task` table class: the lab 6 fields without `owner_id` and `completed_at` (they arrive in lab 9) |
 | `app/main.py` | A start-up hook that creates missing tables with `Base.metadata.create_all` (lab 9 replaces it with migrations) |
 | `app/api/v1/tasks.py` | `GET /tasks`, `POST /tasks` and `GET /tasks/{task_id}` read and write the database; `PUT`, `PATCH` and `DELETE` answer 501 until lab 8 |
-| `app/schemas/task.py` | `TaskRead` gets `from_attributes=True`; titles and descriptions may not contain the NUL character, which PostgreSQL cannot store (a 422 instead of a 500) |
+| `app/schemas/task.py` | `TaskRead` gets `from_attributes=True`; titles and descriptions may not contain the NUL character or a lone surrogate, which PostgreSQL cannot store (a 422 instead of a 500); `app/main.py` has a small 422 handler that can print such input safely (lab 10 replaces it) |
 
 The in-memory store, the id counter and `app/api/v1/deps.py` are gone.
 

@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.13"
       - name: Hygiene, run-sheets, typing budget, front page, harness self-check
@@ -33,7 +33,7 @@ jobs:
       labs: ${{ steps.list.outputs.labs }}
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.13"
       - id: list
@@ -51,7 +51,7 @@ jobs:
         lab: ${{ fromJSON(needs.list.outputs.labs) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.13"
       - run: uv run --project checks pytest "checks/test_lab_$(printf %02d ${{ matrix.lab }}).py" -v

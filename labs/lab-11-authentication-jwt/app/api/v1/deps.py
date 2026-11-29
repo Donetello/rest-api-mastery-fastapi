@@ -1,0 +1,54 @@
+from typing import Annotated
+
+from fastapi import Depends
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import UnauthorizedError
+from app.core.security import decode_access_token
+from app.db.session import get_session
+from app.models.user import User
+from app.repositories.tasks import TaskRepository
+from app.repositories.users import UserRepository
+from app.services.auth import AuthService
+
+# scope="function": the commit runs before the response is sent, so a client that gets a
+# 201 can rely on the row being there (the default scope would commit after the response).
+SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]
+
+
+def get_task_repository(session: SessionDep) -> TaskRepository:
+    return TaskRepository(session)
+
+
+TaskRepositoryDep = Annotated[TaskRepository, Depends(get_task_repository)]
+
+
+def get_user_repository(session: SessionDep) -> UserRepository:
+    return UserRepository(session)
+
+
+UserRepositoryDep = Annotated[UserRepository, Depends(get_user_repository)]
+
+
+def get_auth_service(session: SessionDep) -> AuthService:
+    return AuthService(session)
+
+
+AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+
+# Reads "Authorization: Bearer <token>" (401 if missing), and tells /docs where to log in.
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+
+async def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)], users: UserRepositoryDep
+) -> User:
+    claims = decode_access_token(token)
+    user = await users.get(int(claims["sub"]))
+    if user is None:  # a valid token, but the account was deleted since
+        raise UnauthorizedError("Invalid or expired token")
+    return user
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]

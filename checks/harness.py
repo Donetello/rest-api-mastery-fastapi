@@ -136,10 +136,16 @@ def _lab_copy(
 def _lab_environment(n: int) -> dict[str, str]:
     env = dict(os.environ)
     env.pop("VIRTUAL_ENV", None)  # the checks' own venv must not leak into the lab's `uv run`
-    env.update(zip(PORT_VARIABLES, (str(port) for port in _free_ports(len(PORT_VARIABLES)))))
+    env.update(free_port_environment())
     env["COMPOSE_PROJECT_NAME"] = f"check-lab{n:02d}-{uuid.uuid4().hex[:8]}"
     env["PYTHONUNBUFFERED"] = "1"
     return env
+
+
+def free_port_environment() -> dict[str, str]:
+    """Return a free host port for each of API_PORT, DB_PORT, REDIS_PORT and NOTIFY_PORT."""
+    ports = _free_ports(len(PORT_VARIABLES))
+    return {name: str(port) for name, port in zip(PORT_VARIABLES, ports)}
 
 
 def _free_ports(count: int) -> list[int]:

@@ -18,6 +18,7 @@ automated checks on every push.
 | 4 | FastAPI application architecture | [lab-04-app-architecture](labs/lab-04-app-architecture) | [lesson-04](instructor/lesson-04.md) | The first FastAPI app: app factory, settings from the environment, a versioned router with a health check and two dummy tasks |
 | 5 | Request handling and async | [lab-05-request-handling-async](labs/lab-05-request-handling-async) | [lesson-05](instructor/lesson-05.md) | In-memory task CRUD with path, query and header parameters and a dependency, plus a stopwatch demo of `async def`, threads and blocking calls |
 | 6 | Data validation and serialisation with Pydantic | [lab-06-pydantic-validation](labs/lab-06-pydantic-validation) | [lesson-06](instructor/lesson-06.md) | Pydantic models for create, replace, patch and read: validated input, filtered responses, enums, custom validators and `PATCH` with `exclude_unset` |
+| 7 | PostgreSQL and SQLAlchemy | [lab-07-postgres-sqlalchemy](labs/lab-07-postgres-sqlalchemy) | [lesson-07](instructor/lesson-07.md) | PostgreSQL in Docker Compose and async SQLAlchemy: tasks are stored in a table, so `POST /tasks`, `GET /tasks` and `GET /tasks/{id}` survive restarts; `PUT`, `PATCH` and `DELETE` wait for lab 8 |
 
 ## Adjusting the course
 

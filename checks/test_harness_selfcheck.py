@@ -95,3 +95,17 @@ def test_env_argument_reaches_the_lab_process(fake_labs):
         with_services=False, env={"SELFCHECK_VALUE": "from-the-check"},
     )
     assert result.stdout.strip() == "from-the-check"
+
+
+def test_free_port_environment_gives_each_service_its_own_port():
+    ports = harness.free_port_environment()
+    assert set(ports) == {"API_PORT", "DB_PORT", "REDIS_PORT", "NOTIFY_PORT"}
+    assert len(set(ports.values())) == 4
+    assert all(1024 <= int(port) <= 65535 for port in ports.values())
+
+
+def test_lab_runs_on_the_ports_a_check_chose(fake_labs):
+    chosen = harness.free_port_environment()
+    with harness.running_lab(99, env=chosen) as url:
+        assert url == f"http://127.0.0.1:{chosen['API_PORT']}"
+        assert httpx.get(url + "/env/DB_PORT").text == chosen["DB_PORT"]

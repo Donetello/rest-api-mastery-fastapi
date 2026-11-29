@@ -1,0 +1,103 @@
+from datetime import UTC, date, datetime
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class TaskStatus(StrEnum):
+    TODO = "todo"
+    IN_PROGRESS = "in_progress"
+    DONE = "done"
+
+
+class TaskPriority(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+def clean_title(title: str) -> str:
+    title = title.strip()
+    if not title:
+        raise ValueError("title must not be blank")
+    return title
+
+
+def reject_nul(text: str | None) -> str | None:
+    """PostgreSQL cannot store NUL; answer 422 here instead of failing with a 500 later."""
+    if text is not None and "\x00" in text:
+        raise ValueError("must not contain the NUL character")
+    return text
+
+
+class TaskCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    status: TaskStatus = TaskStatus.TODO
+    priority: TaskPriority = TaskPriority.MEDIUM
+    due_date: date | None = None
+
+    @field_validator("title")
+    @classmethod
+    def strip_title(cls, title: str) -> str:
+        return clean_title(title)
+
+    @field_validator("title", "description")
+    @classmethod
+    def no_nul_characters(cls, text: str | None) -> str | None:
+        return reject_nul(text)
+
+    @field_validator("due_date")
+    @classmethod
+    def due_date_not_in_past(cls, due_date: date | None) -> date | None:
+        if due_date is not None and due_date < datetime.now(UTC).date():
+            raise ValueError("due_date must not be in the past")
+        return due_date
+
+
+class TaskReplace(TaskCreate):
+    """Same fields and rules as TaskCreate; the route decides what happens to them."""
+
+
+class TaskUpdate(BaseModel):
+    """PATCH body: every field is optional, and "not sent" is different from null."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    status: TaskStatus | None = None
+    priority: TaskPriority | None = None
+    due_date: date | None = None
+
+    @field_validator("title", "status", "priority")
+    @classmethod
+    def cannot_be_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("cannot be null; leave the field out to keep it")
+        return value
+
+    @field_validator("title")
+    @classmethod
+    def strip_title(cls, title: str) -> str:
+        return clean_title(title)
+
+    @field_validator("title", "description")
+    @classmethod
+    def no_nul_characters(cls, text: str | None) -> str | None:
+        return reject_nul(text)
+
+
+class TaskRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    description: str | None
+    status: TaskStatus
+    priority: TaskPriority
+    due_date: date | None
+    created_at: datetime
+    updated_at: datetime

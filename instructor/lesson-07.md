@@ -1,0 +1,101 @@
+# Lesson 07: PostgreSQL and SQLAlchemy
+
+## Outcome
+
+The student can run PostgreSQL in a container with Docker Compose, connect an async SQLAlchemy engine and session to it, describe a table as a model class, and store and read tasks in the database so they survive a restart.
+
+## Before recording
+
+- Start folder: a copy of `labs/lab-06-pydantic-validation` (suggested name `task-api`; copy the folder, leave out `.venv`; `stopwatch.py` and the demo routes come along and are not used today). The reference end state is `labs/lab-07-postgres-sqlalchemy`; keep it open in a second window.
+- Starter file: copy `labs/lab-07-postgres-sqlalchemy/starter/app/schemas/task.py` over `app/schemas/task.py`. It is lab 6's schema file plus a short guard (13 lines) that rejects the NUL character in `title` and `description` with a 422 (PostgreSQL cannot store it, and without the guard it would be a 500). Not typed on camera and not mentioned, unless asked.
+- Copy lab 7's `.env.example` over the start folder's `.env.example` (it gains one line, `DB_PORT=5432`), then copy it to `.env`.
+- Typed by hand (about 103 non-blank lines, counted by `python tools/typed_lines.py 7`): `compose.yaml` (19), `app/api/v1/tasks.py` (31 changed or new), `app/models/task.py` (16), `app/main.py` (12), `app/config.py` (11), `app/db/session.py` (8), `app/db/base.py` (3), plus 1 line in `app/schemas/task.py` and 2 dependency lines in `pyproject.toml` (made by `uv add`). `app/db/__init__.py` and `app/models/__init__.py` are empty files; `app/api/v1/deps.py` is deleted.
+- Docker Desktop must be running. Pull the image beforehand so the recording does not wait for a download: `docker pull postgres:19`.
+- Ports: 8000 and 5432 must be free (another local PostgreSQL on 5432 is the usual culprit). If 5432 is taken, put `DB_PORT=5433` in `.env`; compose and the app both read it.
+- Reset: from the folder you recorded in, run `docker compose down -v` (it stops the container and deletes the database volume), then delete the folder. The volume is named after the folder (`task-api_db-data`), so if the folder is already gone, run `docker volume rm task-api_db-data`. Plain `docker compose down` keeps the data. Run the reset before every take so the table starts empty.
+- On screen: editor, one terminal for the server, one for `docker compose` and `psql`, a browser tab at `http://127.0.0.1:8000/docs`.
+- Rehearse the lab once on Windows (PowerShell) with Docker running, and run the finished lab's check: `uv run --project checks pytest checks/test_lab_07.py -v` from the repository root.
+
+## Opening
+
+- "Restart the server from lesson 6 and your tasks are gone. Time for a real database."
+- Replay it: create a task, save any file, `GET /api/v1/tasks` is `[]` and ids start at 1 again. Every `--reload` was a small data-loss event.
+- Today: PostgreSQL in a container, SQLAlchemy in the app, three routes on real storage. The pay-off is the last checkpoint: save, reload, and the tasks are still there.
+
+## Concepts
+
+- Memory versus database: the dictionary dies with the process, a database outlives it. Keyword: stateless API, state next door.
+- PostgreSQL in a container: one Compose file, same database everywhere, image pinned (`postgres:19`). Credentials `taskapi` are dummy, local only.
+- Healthcheck: running is not ready. `pg_isready`, and `up --wait` blocks until healthy.
+- Named volume: data lives in the volume, not the container. `down` keeps it, `down -v` deletes it: our reset button.
+- Port from the environment: `${DB_PORT:-5432}:5432` is host:container; the app reads the same `DB_PORT`.
+- Engine: the connection pool, built once, connects lazily. URL anatomy: `postgresql+asyncpg://user:password@host:port/database`.
+- Session: one unit of work per request, handed out with `Depends`. Java analogy: Hibernate `Session`. `add()` stages, `commit()` saves. `expire_on_commit=False`: objects stay readable (async cannot reload them silently).
+- Model versus schema: `Task` is a table, `TaskRead` is JSON. `Mapped[...]` and `mapped_column`; `from_attributes=True`. Java analogy: entity versus DTO.
+- Column choices: status and priority as strings, not database enums (an enum change needs its own migration, and Pydantic guards the values). `timestamptz` with `server_default=now()`: the database clock stamps the row.
+- `create_all` at start-up: creates missing tables only. A shortcut; lab 9 brings migrations.
+
+## Lab walkthrough
+
+Start in the copied lab 6 folder with the starter file and `.env` in place, and the database not started yet. Each step ends with something visible. Saving a file reloads the server; once step 7 is done, saving no longer loses data.
+
+1. Running first.
+   - **Type:** `uv run uvicorn app.main:app --reload`, leave it running for the whole lab. In a second terminal stay in the same folder.
+   - **Say:** "lesson 6's API, untouched; in memory."
+   - **See:** `/docs` lists Health and Tasks. POST `{"title": "Before the database"}`: 201, id 1.
+2. The database container.
+   - **Type:** `compose.yaml`: service `db`, image `postgres:19`, the three `POSTGRES_*` variables (with a comment saying they are dummy), `ports` with `"${DB_PORT:-5432}:5432"`, `volumes` with `db-data:/var/lib/postgresql`, the `healthcheck` (`pg_isready -U taskapi -d taskapi`, interval, timeout, retries) and a top-level `volumes: db-data:`. Then `docker compose up -d --wait db`.
+   - **Say:** "running is not ready; the healthcheck is how Compose knows." (The volume path is `/var/lib/postgresql` for PostgreSQL 18 and later; older images used a `/data` subfolder.)
+   - **See:** `docker compose ps` shows `db` as `healthy`. `docker compose exec db psql -U taskapi -d taskapi -c "\dt"` answers `Did not find any tables.`: a real, empty database.
+3. Libraries and settings.
+   - **Type:** `uv add "sqlalchemy[asyncio]" asyncpg`, then change both `>=` to `==` in `pyproject.toml`. In `app/config.py` add `db_port: int = 5432` and `database_url: str | None = None`, the imports `Self` and `model_validator`, and a `build_database_url` validator (`mode="after"`) that, when `database_url` is `None`, builds `postgresql+asyncpg://taskapi:taskapi@localhost:{self.db_port}/taskapi` and returns `self`.
+   - **Say:** "one URL, built from the port; set `DATABASE_URL` yourself and it wins."
+   - **See:** `uv run python -c "from app.config import get_settings; print(get_settings().database_url)"` prints the URL ending in `:5432/taskapi`. The server is still up after the reload.
+4. Engine and session.
+   - **Type:** empty `app/db/__init__.py`; `app/db/base.py` with `class Base(DeclarativeBase): pass`; `app/db/session.py` with `engine = create_async_engine(get_settings().database_url)`, `SessionFactory = async_sessionmaker(engine, expire_on_commit=False)` and `get_session()`: an `async def` that opens `async with SessionFactory() as session` and `yield`s it.
+   - **Say:** "the engine is the pool, built once; a session is one unit of work per request."
+   - **See:** `uv run python -c "from app.db.session import engine; print(engine.url)"` prints the URL with the password hidden as `***`: no connection was made yet.
+5. The model.
+   - **Type:** empty `app/models/__init__.py`; `app/models/task.py`: the imports, `class Task(Base)` with `__tablename__ = "tasks"` and the columns `id` (`primary_key=True`), `title` (`String(200)`), `description` (`str | None`, `String(2000)`), `status` and `priority` (`String(20)`), `due_date` (`date | None`), and `created_at` and `updated_at` as `DateTime(timezone=True)` with `server_default=func.now()`; `updated_at` also gets `onupdate=func.now()`.
+   - **Say:** "the annotation is the type; `| None` means nullable. Strings, not database enums, on purpose."
+   - **See:** `uv run python -c "from app.models.task import Task; print(list(Task.__table__.columns.keys()))"` prints the eight column names.
+6. Create the table at start-up.
+   - **Type:** in `tasks.py` add `from app.models.task import Task` (nothing uses it yet; importing the model is what registers the table on `Base`). In `main.py` add the `lifespan` function: `@asynccontextmanager`, `async with engine.begin() as connection`, `await connection.run_sync(Base.metadata.create_all)`, then `yield`, then `await engine.dispose()`; pass `lifespan=lifespan` to `FastAPI(...)`.
+   - **Say:** "code before the `yield` runs at start-up, after it at shutdown. `create_all` skips tables that exist; lab 9 swaps it for migrations."
+   - **See:** the server reloads and says `Application startup complete`. `docker compose exec db psql -U taskapi -d taskapi -c "\d tasks"` lists the columns: `status` is `character varying(20)`, `created_at` is `timestamp with time zone` with default `now()`.
+7. POST writes a row.
+   - **Type:** in `schemas/task.py` give `TaskRead` `model_config = ConfigDict(from_attributes=True)`. In `tasks.py` import `AsyncSession` and `get_session`, add `SessionDep = Annotated[AsyncSession, Depends(get_session)]`, and rewrite `create_task` as `async def` with `response`, `session: SessionDep` and `body: TaskCreate`: `task = Task(**body.model_dump())`, `session.add(task)`, `await session.commit()`, the `Location` header from `task.id`, `return task`. The old store and id parameters go.
+   - **Say:** "`add` stages, `commit` saves. We never set `id` or the timestamps: the database does."
+   - **See:** in `/docs` POST `{"title": "First real task", "priority": "high"}`: 201, id 1, `created_at` filled in. `docker compose exec db psql -U taskapi -d taskapi -c "SELECT id, title, status, created_at FROM tasks"` shows the row. Save any file so the server reloads and run the same query: the row is still there. (`GET /api/v1/tasks` still reads the old dictionary and answers `[]`; next step.)
+8. GET reads rows.
+   - **Type:** `from sqlalchemy import select` and `Path` from `fastapi`. Add `TaskId = Annotated[int, Path(ge=1, le=2_147_483_647)]` below `SessionDep`. Rewrite `list_tasks` as `async def` with `session: SessionDep`: `select(Task).order_by(Task.id)`, add `.where(Task.status == status)` when a status is given, `result = await session.scalars(statement)`, `return list(result)`. Rewrite `get_task` with `task_id: TaskId`: `await session.get(Task, task_id)`, a 404 `HTTPException` when it is `None`.
+   - **Say:** "`select` builds the SQL, `await` runs it. The id limit is the biggest number the column can hold; beyond it is a 422, not a crash."
+   - **See:** `GET /api/v1/tasks` lists the task from step 7, after a reload. `/api/v1/tasks/1` is found, `/api/v1/tasks/999` is 404, `/api/v1/tasks/99999999999` is 422. POST another task, save a file, `GET /api/v1/tasks` again: both are still there. This is the pay-off of the lesson.
+9. The rest waits for lab 8.
+   - **Type:** `not_until_lab_8()` returning `HTTPException(status_code=501, detail="Not implemented until lab 8")`. In `replace_task`, `update_task` and `delete_task` make the function `async def`, change `task_id` to `TaskId`, drop the `store` parameter and replace the body with `raise not_until_lab_8()`. Delete `utc_now`, `find_task`, the unused imports, and the file `app/api/v1/deps.py`.
+   - **Say:** "an honest 501 beats a route that quietly writes to a dictionary nobody reads."
+   - **See:** in `/docs` PUT `/api/v1/tasks/1` with `{"title": "x"}` answers 501 `{"detail": "Not implemented until lab 8"}`; the server is still up after `deps.py` is gone.
+10. Check it.
+   - **Type:** from the repository root, `uv run --project checks pytest checks/test_lab_07.py -v`.
+   - **Say:** "the check starts its own database on a free port and reads the table directly."
+   - **See:** all tests pass.
+
+## Break it on purpose
+
+- Start the app before the database is ready. In the second terminal run `docker compose down` (keeps the data), stop the server with Ctrl+C and start it again. Checkpoint: the output is a long traceback; scroll to the end: `ConnectionRefusedError` (on Windows `[WinError 1225]`, on Linux and macOS `Connect call failed ('127.0.0.1', 5432)`) and `Application startup failed. Exiting.` Say: "read it from the bottom: nothing is listening on the port. The code is fine, the database is not there." Fix: `docker compose up -d --wait db`, start the server, `GET /api/v1/tasks`: the tasks from before are back, because `down` keeps the volume.
+- Forget the commit. In `create_task` replace `await session.commit()` with `await session.flush()` and save. POST `{"title": "Ghost"}`: 201 and an id (here 3), looking perfect. Then `GET /api/v1/tasks/3`: 404, and `SELECT id, title FROM tasks` in `psql` has no such row. Say: "`flush` sent the INSERT inside the transaction, `commit` makes it permanent; when the session closed without a commit it rolled back." Point at the next real POST: the id skips the burned number, ids are never given back. Put `await session.commit()` back; a POST now stays. (Deleting the line outright is a 500 instead: no INSERT was sent, so there is no id yet and the response model fails.)
+
+## Recap and next lesson
+
+- PostgreSQL runs in a container: one Compose file, a healthcheck, a named volume, `down -v` to reset.
+- The async engine is built once, a session is one unit of work per request, and nothing is saved until `commit()`.
+- A model class describes the table, a Pydantic schema describes the JSON; the data now survives every save and restart.
+- Next: lesson 8, the rest of CRUD: replace, partial update and delete with transactions, and where the commit belongs.
+
+## Timing
+
+- Opening: 2 min
+- Concepts: 7 min
+- Lab walkthrough: 17 min
+- Break it on purpose: 4 min
+- Recap and next lesson: 2 min

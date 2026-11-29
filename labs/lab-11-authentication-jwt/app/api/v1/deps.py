@@ -1,3 +1,4 @@
+import re
 from typing import Annotated
 
 from fastapi import Depends
@@ -39,13 +40,17 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 
 # Reads "Authorization: Bearer <token>" (401 if missing), and tells /docs where to log in.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+MAX_USER_ID = 2_147_483_647  # the largest value of the integer id column
 
 
 async def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)], users: UserRepositoryDep
 ) -> User:
     claims = decode_access_token(token)
-    user = await users.get(int(claims["sub"]))
+    subject = claims["sub"]  # a string; we only ever sign a positive integer id
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", subject) or int(subject) > MAX_USER_ID:
+        raise UnauthorizedError("Invalid or expired token")
+    user = await users.get(int(subject))
     if user is None:  # a valid token, but the account was deleted since
         raise UnauthorizedError("Invalid or expired token")
     return user

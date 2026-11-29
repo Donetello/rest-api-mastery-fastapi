@@ -153,16 +153,17 @@ def test_login_wrong_password_and_unknown_user_look_identical(api):
     assert wrong.headers["content-type"] == unknown.headers["content-type"]
 
     # An unknown e-mail still pays for a password check, so the time does not give it away.
-    def median_seconds(email: str) -> float:
-        timings = []
-        for _ in range(5):
-            started = time.perf_counter()
-            assert login(api, email, "Wrong-password1").status_code == 401
-            timings.append(time.perf_counter() - started)
-        return statistics.median(timings)
+    # The two kinds alternate, so a change in machine load affects both sides alike.
+    def seconds(email: str) -> float:
+        started = time.perf_counter()
+        assert login(api, email, "Wrong-password1").status_code == 401
+        return time.perf_counter() - started
 
-    known_time = median_seconds(user["email"])
-    unknown_time = median_seconds(new_email())
+    known, unknown = [], []
+    for _ in range(5):
+        known.append(seconds(user["email"]))
+        unknown.append(seconds(new_email()))
+    known_time, unknown_time = statistics.median(known), statistics.median(unknown)
     assert unknown_time > known_time * 0.5, (known_time, unknown_time)
 
 
@@ -194,6 +195,15 @@ def test_token_signed_with_other_key_401(api):
     assert_unauthorized(api.get("/api/v1/users/me", headers=bearer(forged)))
     genuine = jwt.encode(claims_for(user["id"]), fake_key(), algorithm="HS256")  # the same, with our key
     assert api.get("/api/v1/users/me", headers=bearer(genuine)).status_code == 200
+
+
+def test_signed_token_with_bad_subject_401(api):
+    # Signed with the right key, but the subject is not a user id the database can hold: 401, never 500.
+    for subject in ("abc", "", "0", "01", "-1", "1.5", "99999999999", "2147483648", "9" * 5000, "١"):
+        token = jwt.encode(claims_for(1, sub=subject), fake_key(), algorithm="HS256")
+        assert_unauthorized(api.get("/api/v1/users/me", headers=bearer(token)))
+    token = jwt.encode(claims_for(1, sub="2147483647"), fake_key(), algorithm="HS256")
+    assert_unauthorized(api.get("/api/v1/users/me", headers=bearer(token)))  # the largest id: no such user
 
 
 def test_expired_access_token_401(api):
@@ -324,13 +334,21 @@ for value in (None, "too-short-0123456789"):
         print("STARTED")
     except ValidationError as error:
         print(repr(str(error)))
+os.environ["SECRET_KEY"] = "a-valid-fake-key-that-is-long-enough-0000"
+os.environ["ACCESS_TOKEN_SECONDS"] = "0"
+try:
+    Settings()
+    print("STARTED")
+except ValidationError as error:
+    print(repr(str(error)))
 '''
 
 
 def test_app_refuses_to_start_without_a_strong_secret_key():
     result = run_in_lab(LAB, ["uv", "run", "python", "-c", SETTINGS_SCRIPT], with_services=False)
     assert result.returncode == 0, result.stdout + result.stderr
-    missing, short = result.stdout.strip().splitlines()[-2:]
+    missing, short, zero = result.stdout.strip().splitlines()[-3:]
     assert "secret_key" in missing and "required" in missing.lower()
     assert "secret_key" in short and "32" in short
     assert "too-short-0123456789" not in short  # the rejected value is not printed
+    assert "access_token_seconds" in zero and "greater than 0" in zero

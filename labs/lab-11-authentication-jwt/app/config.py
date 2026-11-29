@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     database_url: str | None = None
     secret_key: str = Field(min_length=32)  # no default: the app refuses to start without one
     access_token_minutes: int = 15
-    access_token_seconds: int | None = None  # overrides the minutes, for a short-lived demo token
+    access_token_seconds: int | None = Field(default=None, gt=0)  # overrides the minutes (demo)
     refresh_token_days: int = 7
 
     @model_validator(mode="after")

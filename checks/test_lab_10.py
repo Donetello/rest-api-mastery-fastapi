@@ -177,7 +177,8 @@ def test_500_hides_internals(api):
     for leaked in ("secret detail", "RuntimeError", "Traceback", ".py"):
         assert leaked not in resp.text, leaked
     assert set(body) == MEMBERS
-    assert api.get("/api/v1/health").status_code == 200  # the server survives its own 500
+    # The server may close the connection after an unexpected error, so ask on a fresh one.
+    assert httpx.get(f"{api.base_url}/api/v1/health", trust_env=False).status_code == 200
 
 
 def test_duplicate_email_is_409_problem(api):

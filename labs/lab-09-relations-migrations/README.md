@@ -30,7 +30,7 @@ on a database where lab 8 already created `tasks` it stops with
 | `app/api/v1/tasks.py` | An unknown `owner_id` is a 422 that names `owner_id`. The bulk demo route is gone |
 | `app/seed.py` | `python -m app.seed`: three users and twelve tasks, safe to run again |
 | `app/main.py` | `create_all` is gone: the app no longer touches the schema |
-| `starter/` | Copies of `app/schemas/user.py`, `app/seed.py` and `migrations/env.py` that the run-sheet drops into the start folder, so they are not typed live |
+| `starter/` | Copies of `app/schemas/user.py`, `app/repositories/users.py`, `app/seed.py` and `migrations/env.py` that the run-sheet drops into the start folder, so they are not typed live |
 
 Worth knowing:
 

@@ -1,0 +1,702 @@
+openapi: 3.1.0
+
+# Section markers: "# [typed: ...]" parts are written live in outline on camera.
+# "# [paste: ...]" parts are pasted from this finished file, one line of commentary each.
+
+# [typed: info-and-servers]
+info:
+  title: Task Management API
+  version: 1.0.0
+  description: >-
+    The contract for the API this course builds. Paths are relative to the server URL,
+    so /tasks here is /api/v1/tasks on the wire. Every error is application/problem+json.
+servers:
+  - url: /api/v1
+tags:
+  - name: Health
+  - name: Auth
+  - name: Users
+  - name: Tasks
+  - name: Exports
+  - name: Admin
+security:
+  - OAuth2PasswordBearer: []
+
+paths:
+  # [typed: tasks-paths]
+  /tasks:
+    get:
+      tags: [Tasks]
+      operationId: listTasks
+      summary: List my tasks, one page at a time
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/StatusFilter"
+        - $ref: "#/components/parameters/PriorityFilter"
+        - $ref: "#/components/parameters/DueBefore"
+        - $ref: "#/components/parameters/DueAfter"
+        - $ref: "#/components/parameters/Sort"
+      responses:
+        "200":
+          description: One page of the caller's tasks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    post:
+      tags: [Tasks]
+      operationId: createTask
+      summary: Create a task owned by the caller
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskCreate"
+      responses:
+        "201":
+          description: The task was created.
+          headers:
+            Location:
+              description: URL of the new task, for example /api/v1/tasks/42.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskRead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+
+  /tasks/{task_id}:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      tags: [Tasks]
+      operationId: getTask
+      summary: Read one of my tasks
+      responses:
+        "200":
+          description: The task.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskRead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Tasks]
+      operationId: replaceTask
+      summary: Replace a task (send every field)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskReplace"
+      responses:
+        "200":
+          description: The task after replacement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskRead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    patch:
+      tags: [Tasks]
+      operationId: updateTask
+      summary: Change some fields of a task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskUpdate"
+      responses:
+        "200":
+          description: The task after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskRead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      tags: [Tasks]
+      operationId: deleteTask
+      summary: Delete a task
+      responses:
+        "204":
+          description: The task is gone. No body.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # [paste: auth]
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: registerUser
+      summary: Create an account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserCreate"
+      responses:
+        "201":
+          description: The account was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserRead"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Exchange email and password for a token pair
+      description: The form field is called username because the OAuth2 password flow says so; send the e-mail address in it.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                  description: The account's e-mail address.
+                password:
+                  type: string
+      responses:
+        "200":
+          description: A fresh access and refresh token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshTokens
+      summary: Trade a refresh token for a new pair (the old refresh token stops working)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: A new access and refresh token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoke a refresh token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "204":
+          description: The refresh token is revoked. No body.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # [paste: users]
+  /users/me:
+    get:
+      tags: [Users]
+      operationId: getCurrentUser
+      summary: Who am I?
+      responses:
+        "200":
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserRead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # [paste: exports]
+  /tasks/exports:
+    post:
+      tags: [Exports]
+      operationId: createExport
+      summary: Ask for a CSV export of my tasks (it is built in the background)
+      responses:
+        "202":
+          description: Accepted. Poll the export at the Location URL.
+          headers:
+            Location:
+              description: URL of the export, for example /api/v1/tasks/exports/7.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportRead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /tasks/exports/{export_id}:
+    parameters:
+      - $ref: "#/components/parameters/ExportId"
+    get:
+      tags: [Exports]
+      operationId: getExport
+      summary: Check how an export is doing
+      responses:
+        "200":
+          description: The export and its status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportRead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /tasks/exports/{export_id}/download:
+    parameters:
+      - $ref: "#/components/parameters/ExportId"
+    get:
+      tags: [Exports]
+      operationId: downloadExport
+      summary: Download the finished CSV
+      responses:
+        "200":
+          description: The CSV file.
+          content:
+            text/csv:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  # [paste: admin]
+  /admin/users:
+    get:
+      tags: [Admin]
+      operationId: listUsers
+      summary: List every user (admins only)
+      responses:
+        "200":
+          description: All users.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserRead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  # [paste: health]
+  /health:
+    get:
+      tags: [Health]
+      operationId: health
+      summary: Is the process up? (liveness)
+      security: []
+      responses:
+        "200":
+          description: The process is running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /health/ready:
+    get:
+      tags: [Health]
+      operationId: healthReady
+      summary: Can it serve traffic? (readiness, checks the database)
+      security: []
+      responses:
+        "200":
+          description: Ready.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          $ref: "#/components/responses/NotReady"
+
+components:
+  securitySchemes:
+    # [paste: security-scheme]
+    OAuth2PasswordBearer:
+      type: oauth2
+      description: 'Log in at /auth/login, then send the access token as "Authorization: Bearer <token>".'
+      flows:
+        password:
+          tokenUrl: /api/v1/auth/login
+          scopes: {}
+
+  parameters:
+    # [paste: list-query-parameters]
+    Limit:
+      name: limit
+      in: query
+      description: Page size.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Offset:
+      name: offset
+      in: query
+      description: How many items to skip.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    StatusFilter:
+      name: status
+      in: query
+      schema:
+        $ref: "#/components/schemas/TaskStatus"
+    PriorityFilter:
+      name: priority
+      in: query
+      schema:
+        $ref: "#/components/schemas/TaskPriority"
+    DueBefore:
+      name: due_before
+      in: query
+      description: Only tasks due on or before this date.
+      schema:
+        type: string
+        format: date
+    DueAfter:
+      name: due_after
+      in: query
+      description: Only tasks due on or after this date.
+      schema:
+        type: string
+        format: date
+    Sort:
+      name: sort
+      in: query
+      description: Field to sort by; a leading "-" means descending.
+      schema:
+        type: string
+        pattern: "^-?(created_at|due_date|priority|title)$"
+        default: "-created_at"
+    # [paste: task-path-parameter]
+    TaskId:
+      name: task_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    # [paste: export-path-parameter]
+    ExportId:
+      name: export_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+
+  responses:
+    # [typed: problem-responses]
+    Unauthorized:
+      description: Missing, expired or invalid credentials.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: No such resource, or it belongs to someone else (we never say which).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ValidationFailed:
+      description: The request is well-formed but breaks a rule. The errors array names each field.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    # [paste: other-problem-responses]
+    Forbidden:
+      description: Signed in, but not allowed to do this.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: The request clashes with the current state (duplicate e-mail, export not ready).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    TooManyRequests:
+      description: Rate limit reached. Wait for Retry-After seconds.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotReady:
+      description: A dependency (the database) is not reachable yet.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+  schemas:
+    # [typed: task-schemas]
+    TaskStatus:
+      type: string
+      enum: [todo, in_progress, done]
+    TaskPriority:
+      type: string
+      enum: [low, medium, high]
+    TaskRead:
+      type: object
+      required: [id, title, description, status, priority, due_date, completed_at, owner_id, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: [string, "null"]
+          maxLength: 2000
+        status:
+          type: string
+          enum: [todo, in_progress, done]
+          default: todo
+        priority:
+          type: string
+          enum: [low, medium, high]
+          default: medium
+        due_date:
+          type: [string, "null"]
+          format: date
+        completed_at:
+          type: [string, "null"]
+          format: date-time
+        owner_id:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    TaskCreate:
+      type: object
+      required: [title]
+      properties: &task_fields
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: [string, "null"]
+          maxLength: 2000
+        status:
+          type: string
+          enum: [todo, in_progress, done]
+          default: todo
+        priority:
+          type: string
+          enum: [low, medium, high]
+          default: medium
+        due_date:
+          type: [string, "null"]
+          format: date
+    TaskUpdate:
+      description: Every field is optional. Only the fields you send change.
+      type: object
+      properties: *task_fields
+    TaskReplace:
+      description: Same fields as TaskCreate. Fields you leave out go back to their defaults.
+      type: object
+      required: [title]
+      properties: *task_fields
+    TaskPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskRead"
+        total:
+          type: integer
+          description: How many tasks match the filters, across all pages.
+        limit:
+          type: integer
+        offset:
+          type: integer
+    # [typed: problem-schema]
+    Problem:
+      type: object
+      description: An RFC 9457 problem document.
+      required: [type, title, status, detail, instance]
+      properties:
+        type:
+          type: string
+          description: A URI that names the kind of problem.
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          description: The path of the request that failed.
+        errors:
+          type: array
+          description: Present on validation failures, one entry per bad field.
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    # [paste: user-and-token-schemas]
+    UserRead:
+      type: object
+      required: [id, email, full_name, role, created_at]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        role:
+          type: string
+          enum: [user, admin]
+        created_at:
+          type: string
+          format: date-time
+    UserCreate:
+      type: object
+      required: [email, full_name, password]
+      properties:
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+    TokenPair:
+      type: object
+      required: [access_token, refresh_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        token_type:
+          type: string
+          const: bearer
+        expires_in:
+          type: integer
+          description: Seconds until the access token expires.
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+    # [paste: export-and-health-schemas]
+    ExportRead:
+      type: object
+      required: [id, status, created_at, download_url]
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [pending, running, done, failed]
+        created_at:
+          type: string
+          format: date-time
+        download_url:
+          type: [string, "null"]
+          description: Set once status is done.
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          examples: [ok]

@@ -14,6 +14,7 @@ automated checks on every push.
 |---|---|---|---|---|
 | 1 | REST fundamentals | [lab-01-rest-fundamentals](labs/lab-01-rest-fundamentals) | [lesson-01](instructor/lesson-01.md) | A standard-library bookstore API to judge against REST and the Richardson levels |
 | 2 | HTTP | [lab-02-http](labs/lab-02-http) | [lesson-02](instructor/lesson-02.md) | A standard-library notes API that shows status codes, headers, content negotiation, ETags and HEAD |
+| 3 | Contract design | [lab-03-contract-design](labs/lab-03-contract-design) | [lesson-03](instructor/lesson-03.md) | The OpenAPI 3.1 contract for the Task Management API, with design notes, that every later lab is checked against |
 
 ## Adjusting the course
 

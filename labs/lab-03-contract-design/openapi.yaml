@@ -12,6 +12,10 @@ info:
     so /tasks here is /api/v1/tasks on the wire. Every error is application/problem+json.
 servers:
   - url: /api/v1
+security:
+  - OAuth2PasswordBearer: []
+
+# [paste: tags]
 tags:
   - name: Health
   - name: Auth
@@ -19,11 +23,9 @@ tags:
   - name: Tasks
   - name: Exports
   - name: Admin
-security:
-  - OAuth2PasswordBearer: []
 
 paths:
-  # [typed: tasks-paths]
+  # [typed: tasks-and-task-get]
   /tasks:
     get:
       tags: [Tasks]
@@ -95,6 +97,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+    # [paste: task-put-patch-delete]
     put:
       tags: [Tasks]
       operationId: replaceTask
@@ -452,7 +455,7 @@ components:
         minimum: 1
 
   responses:
-    # [typed: problem-responses]
+    # [typed: unauthorized-response]
     Unauthorized:
       description: Missing, expired or invalid credentials.
       headers:
@@ -463,6 +466,7 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    # [paste: other-problem-responses]
     NotFound:
       description: No such resource, or it belongs to someone else (we never say which).
       content:
@@ -475,7 +479,6 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
-    # [paste: other-problem-responses]
     Forbidden:
       description: Signed in, but not allowed to do this.
       content:
@@ -506,13 +509,7 @@ components:
             $ref: "#/components/schemas/Problem"
 
   schemas:
-    # [typed: task-schemas]
-    TaskStatus:
-      type: string
-      enum: [todo, in_progress, done]
-    TaskPriority:
-      type: string
-      enum: [low, medium, high]
+    # [typed: task-read-and-problem-schemas]
     TaskRead:
       type: object
       required: [id, title, description, status, priority, due_date, completed_at, owner_id, created_at, updated_at]
@@ -548,6 +545,41 @@ components:
         updated_at:
           type: string
           format: date-time
+    Problem:
+      type: object
+      description: An RFC 9457 problem document.
+      required: [type, title, status, detail, instance]
+      properties:
+        type:
+          type: string
+          description: A URI that names the kind of problem.
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          description: The path of the request that failed.
+        errors:
+          type: array
+          description: Present on validation failures, one entry per bad field.
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    # [paste: other-task-schemas]
+    TaskStatus:
+      type: string
+      enum: [todo, in_progress, done]
+    TaskPriority:
+      type: string
+      enum: [low, medium, high]
     TaskCreate:
       type: object
       required: [title]
@@ -594,35 +626,6 @@ components:
           type: integer
         offset:
           type: integer
-    # [typed: problem-schema]
-    Problem:
-      type: object
-      description: An RFC 9457 problem document.
-      required: [type, title, status, detail, instance]
-      properties:
-        type:
-          type: string
-          description: A URI that names the kind of problem.
-        title:
-          type: string
-        status:
-          type: integer
-        detail:
-          type: string
-        instance:
-          type: string
-          description: The path of the request that failed.
-        errors:
-          type: array
-          description: Present on validation failures, one entry per bad field.
-          items:
-            type: object
-            required: [field, message]
-            properties:
-              field:
-                type: string
-              message:
-                type: string
     # [paste: user-and-token-schemas]
     UserRead:
       type: object

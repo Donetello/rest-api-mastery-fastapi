@@ -12,6 +12,7 @@ automated checks on every push.
 
 | # | Lesson | Lab folder | Run-sheet | What gets built |
 |---|---|---|---|---|
+| 1 | REST fundamentals | [lab-01-rest-fundamentals](labs/lab-01-rest-fundamentals) | [lesson-01](instructor/lesson-01.md) | A standard-library bookstore API to judge against REST and the Richardson levels |
 
 ## Adjusting the course
 

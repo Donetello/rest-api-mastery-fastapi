@@ -1,0 +1,28 @@
+{
+  "info": {
+    "name": "Lab 1 - Bookstore API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [{"key": "baseUrl", "value": "http://127.0.0.1:8000"}],
+  "item": [
+    {"name": "Health", "request": {"method": "GET", "url": "{{baseUrl}}/health"}},
+    {"name": "List books", "request": {"method": "GET", "url": "{{baseUrl}}/books"}},
+    {"name": "Get one book", "request": {"method": "GET", "url": "{{baseUrl}}/books/1"}},
+    {"name": "Create book", "request": {
+      "method": "POST", "url": "{{baseUrl}}/books",
+      "header": [{"key": "Content-Type", "value": "application/json"}],
+      "body": {"mode": "raw", "raw": "{\"title\": \"Refactoring\", \"author\": \"Martin Fowler\"}"}
+    }},
+    {"name": "Replace book", "request": {
+      "method": "PUT", "url": "{{baseUrl}}/books/1",
+      "header": [{"key": "Content-Type", "value": "application/json"}],
+      "body": {"mode": "raw", "raw": "{\"title\": \"The Pragmatic Programmer, 2nd ed.\", \"author\": \"Andrew Hunt\"}"}
+    }},
+    {"name": "Delete book", "request": {"method": "DELETE", "url": "{{baseUrl}}/books/1"}},
+    {"name": "Get book by id (un-RESTful)", "request": {
+      "method": "POST", "url": "{{baseUrl}}/getBookById",
+      "header": [{"key": "Content-Type", "value": "application/json"}],
+      "body": {"mode": "raw", "raw": "{\"id\": 2}"}
+    }}
+  ]
+}

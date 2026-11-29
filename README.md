@@ -1,0 +1,22 @@
+# REST API Mastery with FastAPI
+
+[![Checks](https://github.com/Donetello/rest-api-mastery-fastapi/actions/workflows/checks.yml/badge.svg?branch=build/course-labs)](https://github.com/Donetello/rest-api-mastery-fastapi/actions/workflows/checks.yml)
+
+This is the instructor repository for a 20-lesson video course on building REST
+APIs with FastAPI. Each lesson has a working lab folder that builds on the one
+before it, ending in a complete Task Management API, and an instructor run-sheet
+that guides the recording of that lesson. Every lab is started and exercised by
+automated checks on every push.
+
+## Course map
+
+| # | Lesson | Lab folder | Run-sheet | What gets built |
+|---|---|---|---|---|
+
+## Adjusting the course
+
+The split of topics across the 20 labs is adjustable to your course content:
+labs can be merged, split or reordered, and each lab folder is a complete,
+working copy, so a change stays local to the lessons it touches.
+
+Design choices and their alternatives are listed in [docs/decisions.md](docs/decisions.md).

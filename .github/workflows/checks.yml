@@ -1,0 +1,57 @@
+name: Checks
+
+on:
+  push:
+    branches: ["**"]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo:
+    name: Repository-wide checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.13"
+      - name: Hygiene, run-sheets, typing budget, front page, harness self-check
+        run: >-
+          uv run --project checks pytest -v
+          checks/test_repo_hygiene.py
+          checks/test_runsheets.py
+          checks/test_typing_budget.py
+          checks/test_front_page.py
+          checks/test_harness_selfcheck.py
+
+  list:
+    name: List labs
+    runs-on: ubuntu-latest
+    outputs:
+      labs: ${{ steps.list.outputs.labs }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.13"
+      - id: list
+        working-directory: checks
+        run: echo "labs=$(uv run python -c 'import json, harness; print(json.dumps(harness.existing_labs()))')" >> "$GITHUB_OUTPUT"
+
+  labs:
+    name: Lab ${{ matrix.lab }}
+    needs: list
+    if: needs.list.outputs.labs != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lab: ${{ fromJSON(needs.list.outputs.labs) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.13"
+      - run: uv run --project checks pytest "checks/test_lab_$(printf %02d ${{ matrix.lab }}).py" -v

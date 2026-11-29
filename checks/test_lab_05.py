@@ -23,7 +23,7 @@ def seconds_for_concurrent_slow_calls(api: httpx.Client, mode: str) -> float:
         async with httpx.AsyncClient(base_url=str(api.base_url), timeout=30, trust_env=False) as client:
             started = time.perf_counter()
             responses = await asyncio.gather(
-                *(client.get("/api/v1/demo/slow", params={"mode": mode}) for _ in range(CONCURRENT_CALLS))
+                *(client.get(f"/api/v1/demo/slow/{mode}") for _ in range(CONCURRENT_CALLS))
             )
             elapsed = time.perf_counter() - started
         assert [r.status_code for r in responses] == [200] * CONCURRENT_CALLS
@@ -116,19 +116,18 @@ def test_demo_route_is_hidden_from_the_docs(api):
     assert not any("demo" in path for path in paths)
 
 
-def test_demo_modes_all_answer_and_unknown_mode_is_422(api):
+def test_demo_routes_all_answer(api):
     for mode in ("sync", "async", "blocking"):
-        resp = api.get("/api/v1/demo/slow", params={"mode": mode})
+        resp = api.get(f"/api/v1/demo/slow/{mode}")
         assert resp.status_code == 200
         assert resp.json()["mode"] == mode
-    assert api.get("/api/v1/demo/slow", params={"mode": "fast"}).status_code == 422
 
 
 def test_async_sleep_does_not_block_other_requests(api):
     assert seconds_for_concurrent_slow_calls(api, "async") < 2.5
 
 
-def test_sync_route_runs_in_the_thread_pool(api):
+def test_plain_def_route_does_not_block_other_requests(api):
     assert seconds_for_concurrent_slow_calls(api, "sync") < 2.5
 
 

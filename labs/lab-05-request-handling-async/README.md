@@ -15,7 +15,7 @@ The status codes and paths follow the lab 3 contract (`POST` 201 with `Location`
 |---|---|
 | `app/api/v1/deps.py` | `get_task_store()` hands routes the in-memory dictionary of tasks; `get_next_task_id()` hands out ids from a counter, so a deleted id is never reused. Both are injected with `Depends` |
 | `app/api/v1/tasks.py` | `GET /tasks` (optional `?status=`), `POST /tasks`, `GET`, `PUT` and `DELETE /tasks/{task_id}` |
-| `app/api/v1/demo.py` | `GET /api/v1/demo/slow?mode=sync\|async\|blocking`: sleeps one second three different ways. Mounted only when `ENVIRONMENT=local`, and left out of `/docs` |
+| `app/api/v1/demo.py` | `GET /api/v1/demo/slow/sync`, `/slow/async` and `/slow/blocking`: three routes that sleep one second three different ways. Mounted only when `ENVIRONMENT=local`, and left out of `/docs` |
 | `app/api/v1/router.py` | Mounts the demo router when the environment is `local` |
 | `stopwatch.py` | Fires five requests at the demo route at once and prints the total time (plain Python, no extra install) |
 
@@ -28,9 +28,7 @@ Things worth knowing:
   (`Header()`); later labs drop it.
 - A task with `"title": 12345` or `"status": "banana"` is accepted. That is the point:
   lab 6 fixes it. A missing title, a body that is not a JSON object, or broken JSON is rejected with 422.
-- The `sync` mode runs a plain blocking function in FastAPI's thread pool, which is what
-  FastAPI does for a plain `def` route. `async` awaits `asyncio.sleep`. `blocking` calls
-  `time.sleep` inside `async def`, the classic mistake.
+- `slow/sync` is a plain `def` route calling `time.sleep`: FastAPI runs it in a worker thread. `slow/async` is `async def` and awaits `asyncio.sleep`. `slow/blocking` is `async def` but calls `time.sleep`, the classic mistake that freezes the whole server.
 
 ## Start it
 
@@ -77,4 +75,4 @@ uv run --project checks pytest checks/test_lab_05.py -v
 
 ## Reset
 
-Stop the server with Ctrl+C. Tasks live only in memory, so restarting empties the list and starts ids at 1 again.
+Stop the server with Ctrl+C. Tasks live only in memory, so restarting (including every `--reload` after a save) empties the list and starts ids at 1 again.

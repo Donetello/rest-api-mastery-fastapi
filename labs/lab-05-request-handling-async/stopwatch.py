@@ -22,7 +22,7 @@ def call(url: str) -> int:
 def main(argv: list[str]) -> None:
     mode = argv[0] if argv else "async"
     count = int(argv[1]) if len(argv) > 1 else 5
-    url = f"http://127.0.0.1:{PORT}/api/v1/demo/slow?mode={mode}"
+    url = f"http://127.0.0.1:{PORT}/api/v1/demo/slow/{mode}"
     started = time.perf_counter()
     with ThreadPoolExecutor(max_workers=count) as pool:
         statuses = list(pool.map(call, [url] * count))

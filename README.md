@@ -20,6 +20,7 @@ automated checks on every push.
 | 6 | Data validation and serialisation with Pydantic | [lab-06-pydantic-validation](labs/lab-06-pydantic-validation) | [lesson-06](instructor/lesson-06.md) | Pydantic models for create, replace, patch and read: validated input, filtered responses, enums, custom validators and `PATCH` with `exclude_unset` |
 | 7 | PostgreSQL and SQLAlchemy | [lab-07-postgres-sqlalchemy](labs/lab-07-postgres-sqlalchemy) | [lesson-07](instructor/lesson-07.md) | PostgreSQL in Docker Compose and async SQLAlchemy: tasks are stored in a table, so `POST /tasks`, `GET /tasks` and `GET /tasks/{id}` survive restarts; `PUT`, `PATCH` and `DELETE` wait for lab 8 |
 | 8 | CRUD operations and transaction management | [lab-08-crud-transactions](labs/lab-08-crud-transactions) | [lesson-08](instructor/lesson-08.md) | Full task CRUD on PostgreSQL: `PUT` replaces, `PATCH` changes only what was sent, `DELETE` returns 204; a repository holds the SQL and one transaction per request commits or rolls back, shown with an all-or-nothing bulk insert |
+| 9 | Relational data modelling and database migrations | [lab-09-relations-migrations](labs/lab-09-relations-migrations) | [lesson-09](instructor/lesson-09.md) | Users own tasks: a `users` table, a foreign key with cascade, unique lower-cased emails (409), unknown owners (422) and a server-set `completed_at`; Alembic migrations replace `create_all`, with a seed script |
 
 ## Adjusting the course
 

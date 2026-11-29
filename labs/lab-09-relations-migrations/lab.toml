@@ -1,0 +1,5 @@
+[check]
+mode = "uvicorn"
+services = ["db"]
+migrate = true
+health = "/api/v1/health"

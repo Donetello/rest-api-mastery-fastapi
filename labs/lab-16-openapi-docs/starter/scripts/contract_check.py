@@ -9,7 +9,7 @@ schema the contract names. Operations listed in pending.txt next to the contract
 (one "METHOD path" per line, "#" starts a comment) are not built yet: they are skipped and
 reported as pending, and listing one the API does build is an error.
 
-Exit code 0: they agree. 1: they differ. 2: a file could not be read.
+Exit code 0: they agree. 1: they differ. 2: a file could not be read or has no operations.
 """
 
 import json
@@ -63,10 +63,22 @@ def read_pending(path: Path) -> set[Operation]:
     return pending
 
 
+def odd_response_keys(operations: dict[Operation, dict], who: str) -> list[str]:
+    """Response keys that are not a status code ("default", "4XX"): the check cannot compare them."""
+    return [
+        f"RESPONSE {label(operation)}: {who} uses {key!r}, which is not a status code"
+        for operation, body in sorted(operations.items())
+        for key in body.get("responses", {})
+        if not str(key).isdigit()
+    ]
+
+
 def compare_operations(
     promised: dict[Operation, dict], built: dict[Operation, dict], pending: set[Operation]
 ) -> Report:
     report = Report()
+    report.differences += odd_response_keys(promised, "the contract")
+    report.differences += odd_response_keys(built, "the API")
     for operation in sorted(pending):
         if operation not in promised:
             report.differences.append(f"PENDING  {label(operation)}: not in the contract")
@@ -142,6 +154,10 @@ def main(argv: list[str]) -> int:
         print(f"cannot read the input: {error}")
         return 2
 
+    prefix = contract.get("servers", [{}])[0].get("url", "").rstrip("/") if contract else ""
+    if not read_operations(contract) or not read_operations(document, prefix):
+        print("cannot compare: the contract or the document has no operations")
+        return 2
     report = compare(contract, document, pending)
     for line in report.differences:
         print(line)

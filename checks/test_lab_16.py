@@ -63,6 +63,8 @@ check_mutated("error_removed", lambda d: d["paths"]["/api/v1/tasks"]["get"]["res
 check_mutated("success_changed", change_success)
 check_mutated("property_renamed", rename_property)
 check_mutated("status_undeclared", lambda d: d["paths"]["/api/v1/health"]["get"]["responses"].update({"409": {}}))
+check_mutated("default_key", lambda d: d["paths"]["/api/v1/health"]["get"]["responses"].update({"default": {}}))
+check_mutated("no_operations", lambda d: d["paths"].clear())
 check_mutated("schema_removed", lambda d: d["components"]["schemas"].pop("Problem"))
 
 # Listing a built operation as pending is an error, and so is a typo; an empty list reports the probe missing.
@@ -214,6 +216,7 @@ def test_contract_check_passes(tools):
     ("name", "expected"),
     [
         ("path_removed", "MISSING  GET /tasks/{task_id}"),
+        ("default_key", "RESPONSE GET /health: the API uses 'default', which is not a status code"),
         ("status_undeclared", "ERRORS   GET /health: not in the contract: [409]"),
         ("path_added", "EXTRA    GET /extra"),
         ("error_removed", "ERRORS   GET /tasks: not documented: [401]"),
@@ -234,6 +237,11 @@ def test_contract_check_fails_when_the_api_drifts(tools, name, expected):
 
 def test_contract_check_reports_unreadable_input(tools):
     assert tools["no_such_file"]["code"] == 2
+
+
+def test_contract_check_refuses_a_document_with_no_operations(tools):
+    assert tools["no_operations"]["code"] == 2
+    assert "no operations" in tools["no_operations"]["out"]
 
 
 def test_postman_collection_covers_every_operation(tools, document):

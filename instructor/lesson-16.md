@@ -31,8 +31,7 @@ The student can make FastAPI's generated OpenAPI document complete and honest: a
 
 ## Concepts
 
-- OpenAPI: the contract in machine form. Lesson 3 wrote it by hand; FastAPI writes it from the code. Keyword: generated.
-- Where it lives: `/openapi.json` is the document, `/docs` (Swagger UI) and `/redoc` read it. One source, many readers. Keyword: one document.
+- OpenAPI: the contract in machine form. Lesson 3 wrote it by hand; FastAPI writes it from the code and serves it at `/openapi.json`; `/docs` and `/redoc` read it. Keyword: one document.
 - The front page: `title`, `version`, `description`, `contact`, and `openapi_tags` with a sentence per tag. Keyword: first impression.
 - Summary: one line per operation, shown in lists. Without it FastAPI turns the function name into `List Tasks`. Keyword: written by a human.
 - `operationId`: the method name a generated client gets. Default `list_tasks_api_v1_tasks_get`; ours `listTasks`. Keyword: client method.
@@ -56,7 +55,7 @@ Start in the copied lab 15 folder with the sixteen starter files (all but the tw
    - **Say:** "no server, no database."
    - **See:** in the second terminal `uv run python -m scripts.export_openapi` prints `wrote openapi.json`. Open the file: about 1,450 lines, keys in alphabetical order, `"title": "Task Management API"`, and `"operationId": "list_tasks_api_v1_tasks_get"`. Run it again: the file is identical.
 3. Operation ids (3 lines).
-   - **Type:** in `app/main.py`, extend the import from the starter's module: `from app.core.openapi import document_problem_media_type, operation_id` (save). In the `FastAPI(` call add `generate_unique_id_function=operation_id,` with a comment (one rule for every operationId), and below the call `document_problem_media_type(app)`. Read the starter's `operation_id` aloud (split the name at the underscores, join in camelCase) and say what the second function will do in step 7.
+   - **Type:** in `app/main.py`, extend the import from the starter's module: `from app.core.openapi import document_problem_media_type, operation_id` (save). In the `FastAPI(` call add `generate_unique_id_function=operation_id,` with a comment (one rule for every operationId), and below the call `document_problem_media_type(app)`. Read the starter's `operation_id` aloud (split the name at the underscores, join in camelCase) and say what the second function will do: its effect first shows in step 6.
    - **Say:** "the name a client gets."
    - **See:** export again and search the file for `operationId`: `listTasks`, `getTask`, `createExport`, `getCurrentUser`, sixteen in all, none with `_api_v1_` in it.
 4. A test that wants written summaries (8 lines).

@@ -87,7 +87,8 @@ def fetch(path: str, data: dict[str, str] | None = None) -> bytes:
         raise StageFailed(f"{path}: {error}") from None
 
 
-PROJECT = os.environ.get("VALIDATE_PROJECT_NAME", "task-api-validate")  # its own: never yours
+# Its own project, never yours: an empty or blank variable must not fall back to the folder name.
+PROJECT = os.environ.get("VALIDATE_PROJECT_NAME", "").strip() or "task-api-validate"
 # More room than the defaults (5 sign-ins a minute): this run signs in more often than a person.
 LIMITS = {"RATE_LIMIT_LOGIN": "100", "RATE_LIMIT_API": "1000"}
 STACK = {"up": False}  # true once stage 1 has the stack up: nothing else may touch another

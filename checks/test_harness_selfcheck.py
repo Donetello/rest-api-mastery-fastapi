@@ -184,3 +184,11 @@ def test_run_in_lab_removes_a_stack_the_command_itself_started(tmp_path, monkeyp
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert containers_of("check-lab97-left") == ""
+
+
+def test_compose_down_does_not_call_docker_when_it_is_not_installed(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(harness.shutil, "which", lambda *args, **kwargs: None)
+    monkeypatch.setattr(harness.subprocess, "run", lambda *args, **kwargs: calls.append(args))
+    harness._compose_down(tmp_path, {"PATH": ""})
+    assert calls == []

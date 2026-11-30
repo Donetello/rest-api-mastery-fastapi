@@ -92,9 +92,9 @@ uv sync
 uv run pytest
 ```
 
-Needs the database `taskapi_test` (created for you) and **Redis database 15**, which the tests empty. 271 tests pass, coverage
+Needs the database `taskapi_test` (created for you) and **Redis database 15**, which the tests empty. 275 tests pass, coverage
 about 98% (the gate is 85%). `tests/test_security_checklist.py` fails if a row of `SECURITY-CHECKLIST.md` names a file or a test that
-does not exist, and `tests/unit/test_run_stages.py` and `tests/unit/test_validate.py` test the stage runner of `scripts/validate.py`.
+does not exist, and `tests/unit/test_run_stages.py`, `tests/unit/test_validate.py`, `tests/unit/test_validate_project.py` and `tests/unit/test_validate_stack.py` test the stage runner of `scripts/validate.py`.
 
 ## Load test
 

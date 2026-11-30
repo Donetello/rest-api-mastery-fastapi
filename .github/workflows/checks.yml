@@ -45,7 +45,7 @@ jobs:
     needs: list
     if: needs.list.outputs.labs != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 45  # lab 20 runs the whole validate script (a stack build, 271 tests, Newman)
+    timeout-minutes: 45  # lab 20 runs the whole validate script (a stack build, 275 tests, Newman)
     strategy:
       fail-fast: false
       matrix:

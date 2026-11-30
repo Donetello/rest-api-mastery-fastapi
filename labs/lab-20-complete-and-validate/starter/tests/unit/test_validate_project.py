@@ -64,3 +64,15 @@ def test_every_docker_command_names_the_validate_project_and_hides_yours(
         assert "mine" not in command
         assert "COMPOSE_PROJECT_NAME" not in env  # a COMPOSE_PROJECT_NAME line in .env loses to -p
     assert "mine" != validate_script.PROJECT
+
+
+@pytest.mark.parametrize("blank", ["", " ", "  \t "])
+def test_an_empty_or_blank_project_name_is_never_passed_to_docker(blank: str):
+    assert (
+        project_in({"VALIDATE_PROJECT_NAME": blank, "COMPOSE_PROJECT_NAME": "mine"})
+        == "task-api-validate"
+    )
+
+
+def test_a_padded_project_name_is_trimmed():
+    assert project_in({"VALIDATE_PROJECT_NAME": "  throwaway "}) == "throwaway"

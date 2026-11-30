@@ -15,8 +15,7 @@ from app.schemas.auth import RefreshRequest, TokenPair
 from app.schemas.user import UserCreate, UserRead
 
 settings = get_settings()
-# Counts every attempt, right password or wrong: that is what slows guessing down.
-login_limit = rate_limit(
+login_limit = rate_limit(  # counts every attempt, right password or wrong
     "login", settings.rate_limit_login, settings.rate_limit_window_seconds, "ip"
 )
 router = APIRouter(prefix="/auth", tags=["Auth"])

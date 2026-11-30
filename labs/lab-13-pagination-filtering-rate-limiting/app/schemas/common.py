@@ -23,10 +23,8 @@ class TaskPage(Page[TaskRead]):
     """The same page, under the name the contract (lab 3) gives it in the documentation."""
 
 
-class TaskQuery(BaseModel):
-    """The query string of GET /tasks. A parameter that is not listed here is a 422."""
-
-    model_config = ConfigDict(extra="forbid")
+class TaskQuery(BaseModel):  # the query string of GET /tasks
+    model_config = ConfigDict(extra="forbid")  # a parameter that is not listed here is a 422
 
     limit: int = Field(default=20, ge=1, le=100)
     offset: int = Field(default=0, ge=0, le=2_147_483_647)  # fits the database's integer

@@ -55,6 +55,7 @@ def load_check_config(folder: Path) -> dict:
     config.setdefault("services", [])
     config.setdefault("migrate", False)
     config.setdefault("health", "/health")
+    config.setdefault("uvicorn_args", [])  # extra uvicorn options, for example ["--no-proxy-headers"]
     return config
 
 
@@ -78,6 +79,7 @@ def running_lab(
         elif mode == "uvicorn":
             _prepare_services(folder, env, config)
             command = ["uv", "run", "uvicorn", "app.main:app", "--port", env["API_PORT"]]
+            command += config["uvicorn_args"]
             process = stack.enter_context(_background_process(command, folder, env))
         elif mode == "compose":
             _run(["docker", "compose", "up", "-d", "--build", "--wait"], folder, env)

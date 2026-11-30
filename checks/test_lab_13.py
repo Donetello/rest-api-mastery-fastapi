@@ -10,7 +10,7 @@ import asyncpg
 import httpx
 import pytest
 
-from harness import free_port_environment, run_in_lab, running_lab
+from harness import free_port_environment, lab_dir, load_check_config, run_in_lab, running_lab
 from helpers import auth_headers, problem, register
 
 LAB = 13
@@ -352,6 +352,24 @@ def test_forwarded_for_header_does_not_buy_more_attempts():
         form = {"username": email, "password": "Password123!"}
         statuses = [
             api.post("/api/v1/auth/login", data=form, headers={"X-Forwarded-For": f"203.0.113.{n}"}).status_code
+            for n in range(1, 5)
+        ]
+        assert statuses == [200, 200, 429, 429]
+
+
+def test_the_start_command_of_the_readme_ignores_forwarded_for():
+    # No UVICORN_PROXY_HEADERS here: the harness starts the lab as lab.toml says, which is the README's
+    # command (`uvicorn app.main:app --no-proxy-headers`). Spoofed headers buy no extra attempts.
+    readme = (lab_dir(LAB) / "README.md").read_text(encoding="utf-8")
+    assert readme.count("uvicorn app.main:app --reload --no-proxy-headers") >= 2
+    assert load_check_config(lab_dir(LAB))["uvicorn_args"] == ["--no-proxy-headers"]
+    with running_lab(LAB, env={"RATE_LIMIT_LOGIN": "2"}) as base_url, httpx.Client(
+        base_url=base_url, timeout=10, trust_env=False
+    ) as api:
+        email = register(api, new_email())["email"]
+        form = {"username": email, "password": "Password123!"}
+        statuses = [
+            api.post("/api/v1/auth/login", data=form, headers={"X-Forwarded-For": f"1.2.3.{n}"}).status_code
             for n in range(1, 5)
         ]
         assert statuses == [200, 200, 429, 429]

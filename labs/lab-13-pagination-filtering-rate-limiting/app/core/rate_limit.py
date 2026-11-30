@@ -18,12 +18,10 @@ class RateLimitStore(Protocol):
     """What the limiter needs from a store, so lab 19 can put Redis behind the same two methods."""
 
     async def hit(self, key: str, window_seconds: int) -> int:
-        """Count one request for this key; return how many the current window has seen."""
-        ...
+        ...  # count one request for this key; return how many the window has seen
 
     async def ttl(self, key: str) -> int:
-        """Seconds until this key's current window ends."""
-        ...
+        ...  # seconds until this key's window ends
 
 
 class InMemoryStore:
@@ -81,7 +79,7 @@ def rate_limit(
     """A dependency: `limit` requests per `window_seconds` for each IP address or each user."""
 
     async def limit_by_ip(request: Request, response: Response, store: StoreDep) -> None:
-        # The address of the connection. Never X-Forwarded-For: any client can write that header.
+        # The connection's address: with --no-proxy-headers no header can change it.
         address = request.client.host if request.client else "unknown"
         await count_request(store, response, name, address, limit, window_seconds)
 

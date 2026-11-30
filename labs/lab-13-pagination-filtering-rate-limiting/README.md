@@ -48,10 +48,7 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running.
   `RATE_LIMIT_WINDOW_SECONDS` seconds; requests in that window are counted, the one after the limit is answered with
   `429` and a problem document, and the next request after the window ends starts a new window.
   - `POST /auth/login`: 5 attempts per window per IP address, counting every attempt, right password or wrong. The
-    address is the connection's; the application never reads `X-Forwarded-For`, because any client can write that
-    header. (uvicorn itself applies that header to the connection's address when the request comes from `127.0.0.1`,
-    its default trusted proxy; the check turns that off with `UVICORN_PROXY_HEADERS=false` to test the application on its own.
-    Running behind a real proxy is lab 18.)
+    address is the connection's; the application never reads `X-Forwarded-For`.
   - Every `/tasks` route: 100 requests per window per signed-in user. Without a valid token the answer is 401 and
     nothing is counted.
   - A limited route sends `X-RateLimit-Limit` and `X-RateLimit-Remaining` on every answer, the `429` included; the
@@ -65,6 +62,15 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running.
   this one" and does not have that cost; lesson 13 explains it, this lab does not build it.
 - **The two indexes** serve `WHERE owner_id = ? AND status = ?` and `WHERE owner_id = ? AND due_date <= ?`. The
   single-column index on `owner_id` from lab 7 is now a prefix of both and could be dropped; it is left in place.
+
+## Start the server with `--no-proxy-headers`
+
+By default uvicorn trusts `127.0.0.1` as a proxy and replaces the address of a connection with whatever
+`X-Forwarded-For` says. Every request you send from your own machine comes from `127.0.0.1`, so with the
+default start command `curl -H "X-Forwarded-For: 1.2.3.4"` pretends to be a new client on every call and the
+per-IP login limit stops nothing. This lab therefore always starts uvicorn with `--no-proxy-headers`
+(`lab.toml`, which the check uses, says the same). Behind a real proxy you do the opposite and list the proxy's
+address with `--forwarded-allow-ips` instead; that is lab 18.
 
 ## Start it
 
@@ -85,7 +91,7 @@ uv run python -m app.seed
 then start the API:
 
 ```
-uv run uvicorn app.main:app --reload
+uv run uvicorn app.main:app --reload --no-proxy-headers
 ```
 
 Coming from lab 12 with data you want to keep: copy this folder over your lab 12 folder and run
@@ -103,7 +109,7 @@ Activate it (PowerShell: `.venv\Scripts\Activate.ps1`; bash or zsh: `source .ven
 pip install -r requirements.txt
 alembic upgrade head
 python -m app.seed
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --no-proxy-headers
 ```
 
 If port 5432 is already used on your machine, put `DB_PORT=5433` in `.env` before starting;

@@ -136,9 +136,6 @@ def rate_limit(
     key: Literal["ip", "user"],
 ) -> Callable[..., Awaitable[None]]:
     """A dependency: `limit` requests per `window_seconds` for each IP address or each user.
-
-    `store_down` is what happens when the counters cannot be reached: let the request through
-    ("open"), or refuse it with a 503 ("closed").
     """
 
     async def limit_by_ip(request: Request, response: Response, store: StoreDep) -> None:

@@ -26,8 +26,9 @@ async def test_reads_writes_and_liveness_work_with_the_cache_off_and_no_redis(
     settings = get_settings()
     monkeypatch.setattr(settings, "cache_enabled", False)
     monkeypatch.setattr(settings, "redis_url", "redis://127.0.0.1:1/0")  # nothing listens there
-    app_under_test.dependency_overrides.pop(get_cache)  # the real cache and Redis client, from the
-    app_under_test.dependency_overrides.pop(get_redis)  # lifespan below, not the test's fakes
+    # The real cache and Redis client, from the lifespan below, not the test's fakes:
+    app_under_test.dependency_overrides.pop(get_cache, None)
+    app_under_test.dependency_overrides.pop(get_redis, None)
     await make_task(session, user, title="Already there")
     caplog.set_level(logging.WARNING)
 

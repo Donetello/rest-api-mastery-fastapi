@@ -12,7 +12,7 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running.
 | File | Purpose |
 |---|---|
 | `compose.yaml` | Service `db`: PostgreSQL 18 with a healthcheck, a named volume `db-data` and the port `127.0.0.1:${DB_PORT:-5432}:5432` (published on the loopback interface only, so the dummy credentials are not reachable from other machines). User, password and database are all `taskapi`: dummy credentials for local development, never for anything real |
-| `app/config.py` | New settings `db_port` and `database_url`; when `DATABASE_URL` is not set, the URL is built from `DB_PORT` as `postgresql+asyncpg://taskapi:taskapi@localhost:<db_port>/taskapi` |
+| `app/config.py` | New settings `db_port` and `database_url`; when `DATABASE_URL` is not set, the URL is built from `DB_PORT` as `postgresql+asyncpg://taskapi:taskapi@127.0.0.1:<db_port>/taskapi` (`127.0.0.1`, not `localhost`: on Windows `localhost` is tried as `::1` first, where Docker does not listen, and every new connection waits about two seconds) |
 | `app/db/base.py` | `Base`, the parent of every table class |
 | `app/db/session.py` | The async `engine`, `SessionFactory` and `get_session()`, which hands one session to each request that asks for it |
 | `app/models/task.py` | The `Task` table class: the lab 6 fields without `owner_id` and `completed_at` (they arrive in lab 9) |

@@ -26,8 +26,10 @@ recommended pick; a switch is cheap if the client's content calls for another va
 These were not among the 15 choices. They came up while building and each is in the code.
 
 - **Default hosts are `127.0.0.1`, not `localhost`.** Windows resolves `localhost` to `::1` first, the services listen on IPv4, and
-  short timeouts then misfire. Settings, `.env.example`, Compose and the docs use `127.0.0.1` from lab 19 on, and Compose publishes
-  every port on the loopback address only. (Labs 17 and 18 still say `localhost` in a comment of their `.env.example`; earlier labs were left as reviewed.)
+  short timeouts then misfire. The database default (from lab 7), the notification default (from lab 17), the Redis URL (lab 19), `.env.example`, Compose and the docs use `127.0.0.1`,
+  and Compose publishes every port on the loopback address only. Measured on the build machine with asyncpg: a first connection took about 2.06 s with
+  `localhost` and 0.01 s with `127.0.0.1`, so the fix was back-ported to labs 7 to 18 in the final fix wave. `localhost` remains only in browser-side
+  values: the example CORS origins and the Postman `baseUrl`.
 - **The contract moved to version 1.1.0 in lab 16.** Lab 3's contract (1.0.0) forgot the 429 and 422 responses. Lab 16's copy,
   `contract/openapi.yaml`, adds them (see its `CHANGELOG.md`), and `scripts/contract_check.py` compares it with the generated
   `openapi.json` strictly in both directions: operations, statuses and schema property names. `contract/pending.txt` lists

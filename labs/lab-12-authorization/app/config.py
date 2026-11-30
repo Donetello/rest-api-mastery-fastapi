@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     def build_database_url(self) -> Self:
         if self.database_url is None:
             self.database_url = (
-                f"postgresql+asyncpg://taskapi:taskapi@localhost:{self.db_port}/taskapi"
+                f"postgresql+asyncpg://taskapi:taskapi@127.0.0.1:{self.db_port}/taskapi"
             )
         return self
 

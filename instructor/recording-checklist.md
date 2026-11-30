@@ -32,6 +32,7 @@ Run through this before pressing record, for every lesson.
   Blueprint puts a proxy rule in front (`labs/lab-20-complete-and-validate/deploy/README.md`). Do not show a deployment you care about on camera without that in mind.
 - **Test counts in the run-sheets are observed values.** The pass and fail counts a run-sheet quotes were read from real runs;
   they drift if the code changes. After any code change, run the lab once and update the numbers.
-- **`localhost` in the labs 17 and 18 `.env.example`.** Their comments name `http://localhost:...` for the notification service, while
-  labs 19 onwards use `127.0.0.1` (Windows resolves `localhost` to `::1` first). Earlier labs were left as they were reviewed; use
-  the `127.0.0.1` form if you type the URL on camera.
+- **Hosts are `127.0.0.1` from lab 7 on.** The database default (lab 7) and the notification default (lab 17) say `127.0.0.1`, and lab 19
+  adds the Redis URL the same way: Windows resolves `localhost` to `::1` first, and a new connection then waits about two seconds
+  (measured with asyncpg: 2.06 s with `localhost`, 0.01 s with `127.0.0.1`). `localhost` is left only where a browser or a front end
+  names the API's address: the example CORS origins in `.env.example` and the Postman `baseUrl`. If you type a host on camera, type `127.0.0.1`.

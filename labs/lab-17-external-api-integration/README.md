@@ -53,7 +53,7 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running.
   origins in `.env` (`CORS_ORIGINS=http://localhost:3000,http://localhost:5173`); a `*` is refused when the settings load, and
   credentials are not allowed (the API uses a bearer token, not cookies). A preflight from a configured origin gets the headers; any
   other origin gets none.
-- **Settings.** `NOTIFY_BASE_URL` defaults to `http://localhost:8100`; when `NOTIFY_PORT` is set and `NOTIFY_BASE_URL` is not, the URL
+- **Settings.** `NOTIFY_BASE_URL` defaults to `http://127.0.0.1:8100`; when `NOTIFY_PORT` is set and `NOTIFY_BASE_URL` is not, the URL
   follows the port (the same pattern as `DB_PORT`).
 
 ## Start it

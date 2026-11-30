@@ -4,6 +4,9 @@ on:
   push:
     branches: ["**"]
 
+permissions:
+  contents: read
+
 concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
@@ -12,6 +15,7 @@ jobs:
   repo:
     name: Repository-wide checks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
@@ -29,6 +33,7 @@ jobs:
   list:
     name: List labs
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       labs: ${{ steps.list.outputs.labs }}
     steps:

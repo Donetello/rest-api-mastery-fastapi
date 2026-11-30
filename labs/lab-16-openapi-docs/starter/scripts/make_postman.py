@@ -18,7 +18,7 @@ METHOD_ORDER = ["get", "post", "put", "patch", "delete"]
 BASE_URL = "http://localhost:8000" + API_PREFIX
 SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 # Sample form values for the login request (made-up, like the examples in the schemas).
-FORM_SAMPLES = {"username": "ada@example.com", "password": "correct-horse-battery"}
+FORM_SAMPLES = {"username": "ada@example.com", "password": "sample-password-not-real"}
 STORE_TOKENS = [  # the test script of every request that answers with a token pair
     "if (pm.response.code === 200) {",
     "    const tokens = pm.response.json();",

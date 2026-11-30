@@ -82,7 +82,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "correct-horse-battery"
+                  "value": "sample-password-not-real"
                 }
               ]
             }
@@ -208,7 +208,7 @@
             "description": "Create an account",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"ada@example.com\",\n  \"full_name\": \"Ada Lovelace\",\n  \"password\": \"correct-horse-battery\"\n}",
+              "raw": "{\n  \"email\": \"ada@example.com\",\n  \"full_name\": \"Ada Lovelace\",\n  \"password\": \"sample-password-not-real\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

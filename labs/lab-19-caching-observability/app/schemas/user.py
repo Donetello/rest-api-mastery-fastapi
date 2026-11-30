@@ -13,7 +13,7 @@ class UserCreate(BaseModel):
                 {
                     "email": "ada@example.com",
                     "full_name": "Ada Lovelace",
-                    "password": "correct-horse-battery",
+                    "password": "sample-password-not-real",
                 }
             ]
         },

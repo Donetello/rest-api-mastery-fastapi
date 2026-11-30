@@ -92,7 +92,9 @@ def test_validate_script_exits_zero():
         LAB,
         [sys.executable, "scripts/validate.py"],  # the script is standard library only: no uv needed to start it
         with_services=False,
-        env={"COMPOSE_PROJECT_NAME": project},
+        # The same name twice: validate.py takes the second (never the first), the harness's own
+        # safety net removes whatever carries the first.
+        env={"COMPOSE_PROJECT_NAME": project, "VALIDATE_PROJECT_NAME": project},
     )
     report = result.stdout + result.stderr
     lines = [line for line in result.stdout.splitlines() if line.startswith(("PASS", "FAIL"))]
@@ -156,7 +158,7 @@ def test_validate_script_uses_only_the_standard_library():
     source = (lab_dir(LAB) / "scripts" / "validate.py").read_text(encoding="utf-8")
     imported = set(re.findall(r"^(?:import|from) (\w+)", source, re.MULTILINE))
     assert imported <= set(sys.stdlib_module_names), imported - set(sys.stdlib_module_names)
-    for needed in ("KeyboardInterrupt", "SIGTERM", "--remove-orphans", "--profile", "COMPOSE_PROJECT_NAME", '"-p"'):
+    for needed in ("KeyboardInterrupt", "SIGTERM", "--remove-orphans", "--profile", "COMPOSE_PROJECT_NAME", "VALIDATE_PROJECT_NAME", '"-p"'):
         assert needed in source, needed
     # every Docker command goes through `docker compose -p <its own project>`: nothing else is ever removed
     assert "--rmi" not in source and "prune" not in source

@@ -10,13 +10,15 @@ A failed stage does not stop the others, so one run reports everything that is w
 only when every stage passed. The stack is removed however the run ends (Ctrl+C included).
 
 It needs Docker, and uv for stages 3, 4 and 6; it imports nothing but the standard library. It uses
-its own Compose project (COMPOSE_PROJECT_NAME, default task-api-validate), so it never touches the
-stack you develop in. It publishes on the ports of your .env: stop that stack first if they clash.
+its own Compose project (VALIDATE_PROJECT_NAME, default task-api-validate; the COMPOSE_PROJECT_NAME
+of your shell is ignored), so it never touches the stack you develop in. It publishes on the ports
+of your .env, and refuses to start when one is taken: stop the stack that holds it first.
 """
 
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 import tempfile

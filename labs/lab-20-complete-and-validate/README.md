@@ -51,7 +51,7 @@ PASS  tear down  (2s)
 
 | Stage | What it does |
 |---|---|
-| stack up and healthy | `docker compose up -d --build --wait` in its own Compose project, `task-api-validate` (set `COMPOSE_PROJECT_NAME` to change it) |
+| stack up and healthy | checks that the ports are free, then `docker compose up -d --build --wait` in its own Compose project, `task-api-validate` (set `VALIDATE_PROJECT_NAME` to change it; the `COMPOSE_PROJECT_NAME` of your shell is ignored) |
 | seed | runs the seed once more in the container and signs in as Alice |
 | lab test suite | `uv run pytest` from this folder, against the stack's Postgres and Redis. The production image holds the application only, no pytest, so the suite runs from the very source the image was built from |
 | contract check | downloads `/openapi.json` from the **running container** and compares it with `contract/openapi.yaml` in both directions; fails if anything is still in `contract/pending.txt` |
@@ -62,7 +62,7 @@ PASS  tear down  (2s)
 A failed stage does not stop the next one, so a run reports everything that is wrong. The exit code is 0 only when all seven pass. The
 stack is removed however the run ends: after a failure, after Ctrl+C, after a stop signal. The script uses only Python's standard
 library, so `python scripts/validate.py` works in PowerShell, bash and zsh (the first stage needs Docker; stages 3, 4 and 6 need `uv` on
-the PATH). It publishes on the ports of your `.env`, so stop a stack you started yourself first if the ports clash. It gives the API
+the PATH). It publishes on the ports of your `.env`: if one is already taken (your own stack is running) stage 1 fails naming the port, and the stages that need the stack fail with `stack not up` without touching anything, so a run never tests somebody else's API or database. Stop that stack first. It gives the API
 more room than its defaults for this run only (`RATE_LIMIT_LOGIN=100`, `RATE_LIMIT_API=1000`): the end-to-end collection signs in four
 times, and the API's own limit is five a minute per address. The defaults are not weakened anywhere else.
 
@@ -92,7 +92,7 @@ uv sync
 uv run pytest
 ```
 
-Needs the database `taskapi_test` (created for you) and **Redis database 15**, which the tests empty. 262 tests pass, coverage
+Needs the database `taskapi_test` (created for you) and **Redis database 15**, which the tests empty. 271 tests pass, coverage
 about 98% (the gate is 85%). `tests/test_security_checklist.py` fails if a row of `SECURITY-CHECKLIST.md` names a file or a test that
 does not exist, and `tests/unit/test_run_stages.py` and `tests/unit/test_validate.py` test the stage runner of `scripts/validate.py`.
 
@@ -127,7 +127,7 @@ creates an account anywhere.
 - **One command to start means the demo users exist.** Compose passes `SEED_DEMO_DATA=true` to the API container and `scripts/start.sh`
   runs the seed after the migrations when it is `true`. The image itself defaults to off, and so does the Render Blueprint, so a real
   deployment never gets accounts with a public password.
-- **`validate.py` has its own Compose project** (`task-api-validate`, or your `COMPOSE_PROJECT_NAME`). Its `down --volumes` therefore
+- **`validate.py` has its own Compose project** (`task-api-validate`, or your `VALIDATE_PROJECT_NAME`; never the `COMPOSE_PROJECT_NAME` of your shell, which names the stack you develop in: the script passes `-p` and removes that variable from the environment of every Docker command). Its `down --volumes` therefore
   removes its own database and nothing you were developing in. It never prunes, never removes an image and never touches another
   project's containers or volumes. Run `docker image prune` yourself to reclaim the image it built.
 - **The lab's tests run on the host, not in the image.** Putting pytest in the production image would put test tools in production.
@@ -153,6 +153,6 @@ described in `instructor/lesson-20.md`.
 |---|---|
 | `e2e/task-api-e2e.postman_collection.json`, `e2e/docker.postman_environment.json` | the Newman collection (34 requests, 77 assertions) and its environment, whose `baseUrl` is `http://api:8000/api/v1` |
 | `scripts/validate.py` | the docstring, the imports and the plumbing (`StageFailed`, `Stage`, `run`, `uv`, `setting`, `fetch`); the runner, the Compose helper, the stages and `main` are typed in the lesson |
-| `tests/unit/fake_stages.py`, `tests/unit/test_run_stages.py`, `tests/unit/test_validate.py` | the runner's tests, written first (red until the runner and `validate` are typed) |
+| `tests/unit/fake_stages.py`, `tests/unit/test_run_stages.py`, `tests/unit/test_validate.py`, `tests/unit/test_validate_project.py`, `tests/unit/test_validate_stack.py` | the runner's tests, written first (red until the runner, `validate`, the Compose helper and the port check are typed) |
 | `tests/test_security_checklist.py`, `tests/test_security_claims.py` | the checklist's test (one red until its last four rows are typed) and the claims no other test makes |
 | `SECURITY-CHECKLIST.md` | the table's header, rows API1 to API6 and the known limits |

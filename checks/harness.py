@@ -226,6 +226,8 @@ def _compose_logs(folder: Path, env: dict[str, str]) -> str:
 
 
 def _compose_down(folder: Path, env: dict[str, str]) -> None:
+    if shutil.which("docker", path=env.get("PATH")) is None:
+        return  # no Docker here (a pure-Python check on a machine without it): nothing to remove
     subprocess.run(
         _resolve(["docker", "compose", "down", "-v", "--remove-orphans", "--rmi", "local"], env),
         cwd=folder,

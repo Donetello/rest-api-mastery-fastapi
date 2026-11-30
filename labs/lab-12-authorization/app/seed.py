@@ -50,7 +50,8 @@ async def seed() -> None:
                 hashed_password = hash_password(SEED_PASSWORD)
                 user = User(email=email, full_name=full_name, hashed_password=hashed_password)
                 session.add(user)
-            user.role = "admin" if email in ADMINS else "user"  # also fixes users made by lab 11
+            if email in ADMINS:  # only promotes: any other user keeps the role it has
+                user.role = "admin"
             users[email] = user
         await session.flush()  # the new users get their ids here
 

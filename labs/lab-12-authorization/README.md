@@ -10,7 +10,7 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running.
 
 | File | Purpose |
 |---|---|
-| `app/repositories/tasks.py` | `TaskRepository(session, owner_id)`: the owner is in every SELECT and DELETE, and is set on create. A task that belongs to someone else is not found |
+| `app/repositories/tasks.py` | `TaskRepository(session, owner_id)`: the owner is in every SELECT and DELETE, is set on create, and a write to a task that is not the owner's is refused. A task that belongs to someone else is not found |
 | `app/api/v1/deps.py` | `get_task_repository` builds the repository from `CurrentUser`; `require_admin` and `AdminUser` (403 unless the user's role is `admin`) |
 | `app/api/v1/admin.py` | `GET /api/v1/admin/users`: every user, admins only |
 | `app/api/v1/tasks.py`, `app/schemas/task.py` | `owner_id` is gone from `TaskCreate` and `TaskReplace`; sending it is a 422. `TaskRead` still shows it |
@@ -18,7 +18,7 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running.
 | `app/models/user.py`, `app/schemas/user.py` | `users.role` (`user` or `admin`, default `user`); `UserRead` shows it, `UserCreate` does not have it |
 | `migrations/versions/0004_user_role.py` | adds `users.role` with a server default, so it works on a database that already has users |
 | `app/services/auth.py` | the access token's `role` claim is the user's real role |
-| `app/seed.py` | `admin@example.com` is an admin; running it again also fixes the roles of users made by lab 11 |
+| `app/seed.py` | `admin@example.com` is an admin; running it again also promotes the admin in a database made by lab 11 (it never demotes anyone) |
 | `owasp-api-top10.md` | one row per OWASP API Security Top 10 (2023) item: where it could hit this API, what we built, which lab. A document to read through, not code |
 
 ## How it works

@@ -1,6 +1,7 @@
 """Lab 12: authorization: every task belongs to its owner (404 for anyone else), the client no
 longer names the owner, `role` is never accepted from a request body, and /admin/users is admin-only."""
 
+import ast
 import asyncio
 import re
 import uuid
@@ -9,7 +10,7 @@ import asyncpg
 import httpx
 import jwt
 
-from harness import lab_dir
+from harness import lab_dir, run_in_lab
 from helpers import auth_headers, problem, register
 
 LAB = 12
@@ -207,3 +208,98 @@ def test_owasp_table_has_ten_rows():
     # What this API does not address yet says so and names the lab that will.
     for number, lab in ((4, "13"), (6, "13"), (9, "16"), (10, "17"), (8, "18")):
         assert re.search(rf"\blab {lab}\b", items[number - 1][3], re.IGNORECASE), items[number - 1]
+
+
+DATA_LAYER_SCRIPT = """
+import asyncio
+
+from sqlalchemy import text
+
+from app.core.errors import NotFoundError
+from app.db.session import SessionFactory, engine
+from app.models.user import User
+from app.repositories.tasks import TaskRepository
+from app.schemas.task import TaskCreate, TaskReplace, TaskUpdate
+
+
+async def main():
+    async with SessionFactory() as session:
+        alice = User(email="a@example.com", full_name="A", hashed_password="x")
+        bob = User(email="b@example.com", full_name="B", hashed_password="x")
+        session.add_all([alice, bob])
+        await session.flush()
+        task = await TaskRepository(session, alice.id).create(TaskCreate(title="Original"))
+        task_id, alice_id, bob_id = task.id, alice.id, bob.id
+        await session.commit()
+    async with SessionFactory() as session:
+        alices_task = await TaskRepository(session, alice_id).get(task_id)  # loaded for Alice
+        bobs = TaskRepository(session, bob_id)
+        assert await bobs.get(task_id) is None
+        for write in (bobs.update(alices_task, TaskUpdate(title="Hijacked")),
+                      bobs.replace(alices_task, TaskReplace(title="Hijacked"))):
+            try:
+                await write
+            except NotFoundError:
+                print("REFUSED")
+            else:
+                print("WRITTEN")
+        await bobs.delete(alices_task)  # scoped too: deletes nothing
+        await session.commit()
+    async with SessionFactory() as session:
+        rows = (await session.execute(text("SELECT title, owner_id FROM tasks"))).all()
+    print("ROWS", [tuple(row) for row in rows], alice_id)
+    await engine.dispose()
+
+
+asyncio.run(main())
+"""
+
+
+def test_repository_refuses_to_write_another_users_task():
+    result = run_in_lab(LAB, ["uv", "run", "python", "-c", DATA_LAYER_SCRIPT])
+    assert result.returncode == 0, result.stdout + result.stderr
+    lines = result.stdout.strip().splitlines()
+    assert lines[:2] == ["REFUSED", "REFUSED"], result.stdout
+    assert lines[2].startswith("ROWS [('Original', "), result.stdout  # unchanged, and not deleted
+    assert lines[2].count("(") == 1  # exactly one task row
+
+
+SEED_SCRIPT = """
+import asyncio
+
+from sqlalchemy import text
+
+from app.db.session import SessionFactory, engine
+from app.seed import seed
+
+
+async def roles() -> dict[str, str]:
+    async with SessionFactory() as session:
+        rows = await session.execute(text("SELECT email, role FROM users"))
+        return {email: role for email, role in rows}
+
+
+async def main():
+    await seed()
+    first = await roles()
+    async with SessionFactory() as session:  # an admin made by hand, and the seed admin demoted
+        await session.execute(text("UPDATE users SET role = 'admin' WHERE email = 'bob@example.com'"))
+        await session.execute(text("UPDATE users SET role = 'user' WHERE email = 'admin@example.com'"))
+        await session.commit()
+    await seed()
+    print(first)
+    print(await roles())
+    await engine.dispose()
+
+
+asyncio.run(main())
+"""
+
+
+def test_seed_promotes_listed_admins_and_demotes_nobody():
+    result = run_in_lab(LAB, ["uv", "run", "python", "-c", SEED_SCRIPT])
+    assert result.returncode == 0, result.stdout + result.stderr
+    first, second = [ast.literal_eval(line) for line in result.stdout.strip().splitlines()[-2:]]
+    assert first == {"alice@example.com": "user", "bob@example.com": "user", "admin@example.com": "admin"}
+    # Running it again promotes the listed admin, and leaves the role Bob was given alone.
+    assert second == {"alice@example.com": "user", "bob@example.com": "admin", "admin@example.com": "admin"}

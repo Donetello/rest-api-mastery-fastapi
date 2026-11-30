@@ -55,6 +55,16 @@ def email_sender() -> FakeEmailSender:
     return FakeEmailSender()
 
 
+def client_for(app: FastAPI, user: User | None = None) -> httpx.AsyncClient:
+    """An HTTP client that calls the app in-process; signed in as `user` if one is given."""
+    headers = {}
+    if user is not None:
+        headers["Authorization"] = f"Bearer {create_access_token(user.id, user.role)}"
+    return httpx.AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test", headers=headers
+    )
+
+
 @pytest.fixture
 async def other_client(
     app_under_test: FastAPI, other_user: User

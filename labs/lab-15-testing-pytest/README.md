@@ -146,7 +146,7 @@ Everything in `tests/` that is not typed live. Copy it over the lab 14 folder be
 | `starter/db/init/01-create-test-database.sql` | `CREATE DATABASE taskapi_test`, run by PostgreSQL when the volume is first made |
 | `starter/tests/__init__.py`, `starter/tests/unit/__init__.py` | empty: make `tests` a package, so `from tests.factories import ...` works |
 | `starter/tests/environment.py`, `starter/tests/database.py`, `starter/tests/fakes.py`, `starter/tests/factories.py` | test settings and the `_test` rule, database creation and migration, `FakeEmailSender`, `make_user` and `make_task` |
-| `starter/tests/conftest.py` | the imports and the fixtures that are not the point of the lesson: `engine`, `user`, `other_user`, `admin_user`, `email_sender`, `other_client`, `admin_client` (the rollback `session`, the app wiring and the first clients are typed) |
+| `starter/tests/conftest.py` | the imports and the fixtures that are not the point of the lesson: `engine`, `user`, `other_user`, `admin_user`, `email_sender`, `client_for`, `other_client`, `admin_client` (the rollback `session`, the app wiring, `client` and `auth_client` are typed) |
 | `starter/tests/test_health.py`, `test_isolation.py`, `test_auth.py`, `test_tasks_query.py`, `test_exports.py`, `test_errors.py` | whole test files, written like the ones typed live |
 | `starter/tests/test_tasks_crud.py`, `starter/tests/test_authorization.py` | the same, without the create-task tests and the read-another-user's-task test that are typed live |
 | `starter/tests/unit/test_security.py` | without `test_a_password_verifies_against_its_own_hash_only` |

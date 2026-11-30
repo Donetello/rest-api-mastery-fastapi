@@ -21,6 +21,7 @@ The student can make FastAPI's generated OpenAPI document complete and honest: a
 - Reset: delete the folder you recorded in and make a fresh copy of lab 15 with the starter files in place (`docker compose down -v` first if you want an empty database). Nothing else is stored.
 - On screen: editor with the folder tree open, two terminals (server, commands), a browser tab on `http://127.0.0.1:8000/docs` that you reload after each step. A text editor view of `openapi.json` helps in steps 2 and 3.
 - Rehearse the lab once on Windows (PowerShell) with Docker running, including both Break it items, then run the finished lab's check: `uv run --project checks pytest checks/test_lab_16.py -v` from the repository root (about two minutes: it runs this lab's suite, the export and the contract check with deliberate drifts, the Postman generator, and the live server against the committed `openapi.json`).
+- If the take runs long: skip the identical-file rerun in step 2, the `operationId` search in step 3 and the Postman JSON tour in step 10 (say what is in it); read the thirteen difference lines of step 11 as a count, not line by line. Drop the Break it item "Let the documentation drift" or show it from a pre-recorded run; keep "Fix the two real drifts".
 
 ## Opening
 

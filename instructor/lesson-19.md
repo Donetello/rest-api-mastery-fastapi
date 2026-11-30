@@ -25,6 +25,7 @@ The student can make the API observable and then faster, in that order. Logs are
 - Reset: `docker compose down -v`, delete the folder you recorded in, make a fresh copy of lab 18 with the starter files in place. `docker image prune` removes the images the walkthrough built.
 - On screen: editor with the folder tree open (dotfiles visible), two terminals, a browser tab for `/docs` only if you want to show the `X-Cache` header documented, the reference folder.
 - Rehearse the lab once on Windows (PowerShell) with Docker running, including all three Break it items, then run the finished lab's check: `uv run --project checks pytest checks/test_lab_19.py -v` from the repository root (about four minutes: it builds the image, starts the stack on free ports, stops Redis and restarts the API in it, and runs this lab's suite against a real Redis).
+- If the take runs long: skip the metrics grep in step 3, the contract-notices run in step 5 (say what it prints), the `redis-cli --scan` look in step 13 and the full `pytest -q` in step 14; the unit-test runs of steps 7 and 8 can be shown as one run. Break it needs an image rebuild per item: drop "Before and after, with numbers" (two k6 runs and two rebuilds) and show its numbers from a pre-recorded run (the See line below has them); if it is still long show "A cache key without the user" from a pre-recorded run and keep "Forget the invalidation".
 
 ## Opening
 

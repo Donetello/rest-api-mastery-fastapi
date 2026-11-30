@@ -20,6 +20,7 @@ The student can make their API call somebody else's API and survive it. A notifi
 - On screen: editor with the folder tree open, two terminals (server, commands), the stand-in's own docs at `http://127.0.0.1:8100/docs`. The server's log is where the retries show: keep it visible.
 - The `finish_task` script signs in once per run and the API allows five sign-ins a minute per address: if it prints a `429`, wait a minute.
 - Rehearse the lab once on Windows (PowerShell) with Docker running, including both Break it items, then run the finished lab's check: `uv run --project checks pytest checks/test_lab_17.py -v` from the repository root (about two minutes: it starts the stand-in, stops it, makes it fail, slow and reject, checks CORS with and without a configured origin, and runs this lab's suite).
+- If the take runs long: skip the settings test run in step 2, the `uv tree` check in step 3, the `27 passed` run in step 8 and the document headers in step 13 (state the result); in step 12 make the stand-in fail once and be slow once, not every variant. Drop the Break it item "Retry a 400" and show it from a pre-recorded run; keep "No time limit".
 
 ## Opening
 

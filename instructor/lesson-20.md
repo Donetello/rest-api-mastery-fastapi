@@ -18,6 +18,7 @@ The student can prove that a finished API works, from nothing, with one command.
 - Reset: `docker compose down -v`, `docker compose -p task-api-validate --profile e2e down -v` (the script cleans up after itself; this is for a run you killed; `VALIDATE_PROJECT_NAME` renames that project), delete the folder you recorded in, make a fresh copy of lab 19 with the starter files in place. `docker image prune` removes the images the walkthrough built.
 - On screen: editor with the folder tree open (dotfiles visible), one terminal, the reference folder, lab 19's `owasp-api-top10.md` for the opening.
 - Rehearse the lab once on Windows (PowerShell) with Docker running, including Break it, then run the finished lab's check: `uv run --project checks pytest checks/test_lab_20.py -v` from the repository root (about ten minutes: it starts the stack, signs in as Alice, then runs the whole of `scripts/validate.py` once more in a clean copy).
+- If the take runs long: `python scripts/validate.py` runs about seven times and the last ones take a minute each. Keep steps 6 and 7 live (they stop after the stack stages) and step 8 for the red suite; show step 9's run from a pre-recorded run, since its See is a count; skip the second Newman run in step 2 that shows the 429s. Show the Break it item from a pre-recorded run, or run it live only if the take is under 30 minutes.
 
 ## Opening
 

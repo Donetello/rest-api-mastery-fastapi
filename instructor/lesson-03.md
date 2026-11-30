@@ -20,40 +20,63 @@ The student can design a REST API on paper: name resources, pick methods and sta
 
 ## Concepts
 
-- Contract first: design, agree, then build. Analogy: architect's drawing before the builders.
-- Resources are nouns, methods are verbs: `GET /tasks`, never `/getTasks`; `DELETE /tasks/42`, never `/deleteTask?id=42`.
-- Plural collections, id in the path, filters and paging in the query string. `/users/me` for "myself".
-- PUT replaces, PATCH changes some fields; PUT is idempotent.
-- Status codes as part of the design: 201 plus `Location` on create, 204 on delete, 202 for work that is not done yet, 401 who are you, 403 not allowed, 404 not found, 409 clash, 422 broken rules, 429 slow down, 503 not ready.
-- 404, not 403, for another user's task: do not reveal that it exists.
-- Integer ids: readable and simple; never trust them alone, always filter by owner.
-- limit/offset paging with a `total`; cap `limit` at 100; always a default sort. Cursor paging is the scale-up path (name it, do not build it).
-- URL versioning: `/api/v1`. Breaking changes only get a new version.
-- Exports as a sub-resource: POST creates a job, 202, poll the resource, download when done.
-- Errors: one shape, RFC 9457 `application/problem+json`, with an `errors` array for 422.
-- OpenAPI 3.1 vocabulary: `paths`, `operations`, `parameters`, `requestBody`, `responses`, `components` and `$ref`. Java analogy: an interface file plus DTO classes. Why `$ref`: write once, reuse everywhere.
-- Preview of what pays off later: FastAPI will generate this same document from code, and the checks compare against it.
+- Contract first: design, agree, then build. Keyword: architect's drawing.
+- Nouns for resources, verbs for methods; plural collections, id in the path, filters in the query. Keyword: `/tasks`, never `/getTasks`.
+- Paging with `limit` and `offset`, a `total`, `limit` capped at 100, a default sort. Keyword: cursor paging is the scale-up path.
+- PUT replaces, PATCH changes some fields. Keyword: idempotent.
+- Status codes are design: 201 plus `Location`, 204, 202 for exports (POST, poll, download), 401, 403, 404, 409, 422, 429, 503. Keyword: one meaning each.
+- Someone else's task is a 404, not a 403. Keyword: do not leak existence.
+- Integer ids are simple but never trusted alone. Keyword: filter by owner.
+- URL versioning: `/api/v1`; breaking changes get a new version. Keyword: `/api/v1`.
+- Errors in one shape: `application/problem+json`, an `errors` array for 422. Keyword: RFC 9457.
+- OpenAPI 3.1: `paths`, `parameters`, `requestBody`, `responses`, `components`, `$ref`. Keyword: write once, reuse everywhere.
 
 ## Lab walkthrough
 
 Say up front: "I will type the heart of this contract and paste the rest from a finished file, so we do not spend 30 minutes on YAML indentation." Typed live: 158 non-blank lines (counted in the reference `openapi.yaml`: the non-blank, non-comment lines in the `# [typed: ...]` parts, plus `openapi: 3.1.0` and the four structural keys `paths:`, `components:`, `responses:`, `schemas:`). Everything else is pasted. Type in this order; each step ends in the preview pane. Tip: type `get` on `/tasks` first, then copy it for the `get` on `/tasks/{task_id}`.
 
-1. Info and servers. Create `openapi.yaml`. Type: `openapi: 3.1.0`, the `info` block (`title`, `version`, a short `description`), `servers` with one entry `- url: /api/v1`, and a top-level `security` entry `- OAuth2PasswordBearer: []`. Paste `tags` ("six groups for the documentation"). Add `paths:` below. Say: "paths are written relative to the server URL, so `/tasks` really is `/api/v1/tasks`." Checkpoint: the preview shows "Task Management API 1.0.0" and the server `/api/v1`. An error about the empty `paths` and the unknown security scheme is expected for now.
-2. The `TaskRead` schema. Under `components:` then `schemas:` type `TaskRead` with all ten fields (`id`, `title` 1 to 200, `description` at most 2000 or `null`, `status` and `priority` as inline enums with defaults `todo` and `medium`, `due_date`, `completed_at`, `owner_id`, `created_at`, `updated_at`). Say: "type `[string, "null"]` is how 3.1 says nullable." Checkpoint: the preview's Schemas section shows `TaskRead` with its enum values.
-3. The Problem schema and one error response. Type `Problem` (`type`, `title`, `status`, `detail`, `instance`, optional `errors` array of `{field, message}`). Under `components.responses` type `Unauthorized` (with a `WWW-Authenticate` header) with only `application/problem+json` content that `$ref`s `Problem`. Say: "one error shape for the whole API; the client writes one handler." Paste `other-problem-responses` ("not found, validation failed, forbidden, conflict, too many requests, not ready: same shape, different words"). Checkpoint: `Problem` appears in Schemas and the responses list shows seven reusable responses.
-4. `GET /tasks`. Under `paths:` type `/tasks` with `get` (`listTasks`: seven `$ref` parameters, then responses `200` `TaskPage`, `401`, `422`, `429`). The parameters and `TaskPage` do not exist yet: leave the `$ref`s unresolved and say so. Paste `list-query-parameters` (it brings its own `parameters:` key; "limit 1 to 100 default 20, offset, the filters, and the sort rule") and `other-task-schemas` under `components.schemas` ("status and priority enums, create, update, replace and the page envelope"). Checkpoint: the preview shows `GET /tasks` with seven query parameters and a `TaskPage` response.
-5. `POST /tasks`. Type `post` (`createTask`: request body `TaskCreate`; `201` with a `Location` header and `TaskRead`; `401`; `422`). Checkpoint: the preview shows `POST /tasks` with `201`, a `Location` header and a body schema with `title` required.
-6. `GET /tasks/{task_id}`. Type the path with the shared `parameters` entry (`$ref` to `TaskId`) and `get` (200 `TaskRead`, 401, 404). Paste `task-path-parameter` (into that `parameters:` block; "integer, at least 1"). Say: "no 403 anywhere here: someone else's task is a 404." Checkpoint: the `404` reads "No such resource, or it belongs to someone else."
-7. Paste the remaining operations, one line each, from the finished file:
-   - `task-put-patch-delete`: "replace sends everything, patch sends what changed, delete answers 204 with no body."
-   - `auth`: "register, login with a form because OAuth2 says so, refresh, logout; these four need no token."
-   - `users`: "`/users/me`, the signed-in user."
-   - `exports`: "create returns 202 and a Location, then poll, then download the CSV."
-   - `admin`: "the only place a 403 appears."
-   - `health`: "liveness and readiness; readiness can answer 503."
-   Checkpoint: the preview shows 17 operations grouped under Health, Auth, Users, Tasks, Exports and Admin; references to the last components remain unresolved.
-8. Paste the remaining components, one line each: `security-scheme` (it brings its own `securitySchemes:` key; "password flow, token URL `/api/v1/auth/login`"), `export-path-parameter`, `user-and-token-schemas` ("user, create-user with its limits, token pair, refresh request") and `export-and-health-schemas` ("export status moves pending, running, done or failed"). Checkpoint: the preview shows no errors, and the Authorize button appears.
-9. Check it. In the terminal run `uv run --project checks pytest checks/test_lab_03.py -v` from the repository root. Checkpoint: all tests pass, including "declares exactly the agreed operations". Then in the lab folder run `python serve.py` and open `http://127.0.0.1:8000/openapi.yaml`. Checkpoint: the YAML shows in the browser. Say: "from lab 4 on, the code has to match this file."
+1. Info and servers.
+   - **Type:** create `openapi.yaml`. Type `openapi: 3.1.0`, the `info` block (`title`, `version`, a short `description`), `servers` with one entry `- url: /api/v1`, and a top-level `security` entry `- OAuth2PasswordBearer: []`. Paste `tags` ("six groups for the documentation"). Add `paths:` below.
+   - **Say:** "paths are relative to the server URL."
+   - **See:** the preview shows "Task Management API 1.0.0" and the server `/api/v1`; an error about the empty `paths` and the unknown security scheme is expected for now.
+2. The `TaskRead` schema.
+   - **Type:** under `components:` then `schemas:` type `TaskRead` with all ten fields (`id`, `title` 1 to 200, `description` at most 2000 or `null`, `status` and `priority` as inline enums with defaults `todo` and `medium`, `due_date`, `completed_at`, `owner_id`, `created_at`, `updated_at`).
+   - **Say:** "a type list says nullable."
+   - **See:** the preview's Schemas section shows `TaskRead` with its enum values.
+3. The Problem schema and one error response.
+   - **Type:** `Problem` (`type`, `title`, `status`, `detail`, `instance`, optional `errors` array of `{field, message}`). Under `components.responses` type `Unauthorized` (with a `WWW-Authenticate` header) with only `application/problem+json` content that `$ref`s `Problem`. Paste `other-problem-responses` ("not found, validation failed, forbidden, conflict, too many requests, not ready: same shape, different words").
+   - **Say:** "one error shape, one client handler."
+   - **See:** `Problem` appears in Schemas and the responses list shows seven reusable responses.
+4. `GET /tasks`.
+   - **Type:** under `paths:` type `/tasks` with `get` (`listTasks`: seven `$ref` parameters, then responses `200` `TaskPage`, `401`, `422`, `429`). The parameters and `TaskPage` do not exist yet: leave the `$ref`s unresolved and say so. Paste `list-query-parameters` (it brings its own `parameters:` key; "limit 1 to 100 default 20, offset, the filters, and the sort rule") and `other-task-schemas` under `components.schemas` ("status and priority enums, create, update, replace and the page envelope").
+   - **Say:** "unresolved for now, resolved by the paste."
+   - **See:** the preview shows `GET /tasks` with seven query parameters and a `TaskPage` response.
+5. `POST /tasks`.
+   - **Type:** `post` (`createTask`: request body `TaskCreate`; `201` with a `Location` header and `TaskRead`; `401`; `422`).
+   - **Say:** "created means 201 and a Location."
+   - **See:** the preview shows `POST /tasks` with `201`, a `Location` header and a body schema with `title` required.
+6. `GET /tasks/{task_id}`.
+   - **Type:** the path with the shared `parameters` entry (`$ref` to `TaskId`) and `get` (200 `TaskRead`, 401, 404). Paste `task-path-parameter` (into that `parameters:` block; "integer, at least 1").
+   - **Say:** "no 403 here: someone else's task is a 404."
+   - **See:** the `404` reads "No such resource, or it belongs to someone else."
+7. The remaining operations.
+   - **Type:** paste, one line of commentary each, from the finished file:
+     - `task-put-patch-delete`: "replace sends everything, patch sends what changed, delete answers 204 with no body."
+     - `auth`: "register, login with a form because OAuth2 says so, refresh, logout; these four need no token."
+     - `users`: "`/users/me`, the signed-in user."
+     - `exports`: "create returns 202 and a Location, then poll, then download the CSV."
+     - `admin`: "the only place a 403 appears."
+     - `health`: "liveness and readiness; readiness can answer 503."
+   - **Say:** "seventeen operations, one line each."
+   - **See:** the preview shows 17 operations grouped under Health, Auth, Users, Tasks, Exports and Admin; references to the last components remain unresolved.
+8. The remaining components.
+   - **Type:** paste, one line each: `security-scheme` (it brings its own `securitySchemes:` key; "password flow, token URL `/api/v1/auth/login`"), `export-path-parameter`, `user-and-token-schemas` ("user, create-user with its limits, token pair, refresh request") and `export-and-health-schemas` ("export status moves pending, running, done or failed").
+   - **Say:** "now every reference resolves."
+   - **See:** the preview shows no errors, and the Authorize button appears.
+9. Check it.
+   - **Type:** from the repository root `uv run --project checks pytest checks/test_lab_03.py -v`. Then in the lab folder `python serve.py` and open `http://127.0.0.1:8000/openapi.yaml`.
+   - **Say:** "from lab 4 on, the code matches this file."
+   - **See:** all tests pass, including "declares exactly the agreed operations"; the YAML shows in the browser.
 
 ## Break it on purpose
 

@@ -44,44 +44,44 @@ Start in the copied lab 6 folder with `.env` in place, and the database not star
    - **See:** `/docs` lists Health and Tasks. POST `{"title": "Before the database"}`: 201, id 1.
 2. The database container.
    - **Type:** `compose.yaml`: service `db`, image `postgres:18`, the three `POSTGRES_*` variables (with a comment saying they are dummy), `ports` with `"127.0.0.1:${DB_PORT:-5432}:5432"` (loopback only), `volumes` with `db-data:/var/lib/postgresql`, the `healthcheck` (`pg_isready -U taskapi -d taskapi`, interval, timeout, retries) and a top-level `volumes: db-data:`. Then `docker compose up -d --wait db`.
-   - **Say:** "running is not ready; the healthcheck is how Compose knows." (The volume path is `/var/lib/postgresql` for PostgreSQL 18 and later; older images used a `/data` subfolder.)
-   - **See:** `docker compose ps` shows `db` as `healthy`. `docker compose exec db psql -U taskapi -d taskapi -c "\dt"` answers `Did not find any tables.`: a real, empty database.
+   - **Say:** "running is not ready."
+   - **See:** `docker compose ps` shows `db` as `healthy`. `docker compose exec db psql -U taskapi -d taskapi -c "\dt"` answers `Did not find any tables.`: a real, empty database. The volume path is `/var/lib/postgresql` for PostgreSQL 18 and later; older images used a `/data` subfolder.
 3. Libraries and settings.
    - **Type:** `uv add "sqlalchemy[asyncio]" asyncpg`, then change both `>=` to `==` in `pyproject.toml`. In `app/config.py` add `db_port: int = 5432` and `database_url: str | None = None`, the imports `Self` and `model_validator`, and a `build_database_url` validator (`mode="after"`) that, when `database_url` is `None`, builds `postgresql+asyncpg://taskapi:taskapi@localhost:{self.db_port}/taskapi` and returns `self`.
-   - **Say:** "one URL, built from the port; set `DATABASE_URL` yourself and it wins."
-   - **See:** `uv run python -c "from app.config import get_settings; print(get_settings().database_url)"` prints the URL ending in `:5432/taskapi`. The server is still up after the reload.
+   - **Say:** "one URL, built from the port."
+   - **See:** `uv run python -c "from app.config import get_settings; print(get_settings().database_url)"` prints the URL ending in `:5432/taskapi`. The server is still up after the reload. Set `DATABASE_URL` yourself and it wins.
 4. Engine and session.
    - **Type:** empty `app/db/__init__.py`; `app/db/base.py` with `class Base(DeclarativeBase): pass`; `app/db/session.py` with `engine = create_async_engine(get_settings().database_url)`, `SessionFactory = async_sessionmaker(engine, expire_on_commit=False)` and `get_session()`: an `async def` that opens `async with SessionFactory() as session` and `yield`s it.
-   - **Say:** "the engine is the pool, built once; a session is one unit of work per request."
-   - **See:** `uv run python -c "from app.db.session import engine; print(engine.url)"` prints the URL with the password hidden as `***`: no connection was made yet.
+   - **Say:** "the engine is the pool, built once."
+   - **See:** `uv run python -c "from app.db.session import engine; print(engine.url)"` prints the URL with the password hidden as `***`: no connection was made yet. A session is one unit of work per request.
 5. The model.
    - **Type:** empty `app/models/__init__.py`; `app/models/task.py`: the imports, `class Task(Base)` with `__tablename__ = "tasks"` and the columns `id` (`primary_key=True`), `title` (`String(200)`), `description` (`str | None`, `String(2000)`), `status` and `priority` (`String(20)`), `due_date` (`date | None`), and `created_at` and `updated_at` as `DateTime(timezone=True)` with `server_default=func.now()`; `updated_at` also gets `onupdate=func.now()`.
-   - **Say:** "the annotation is the type; `| None` means nullable. Strings, not database enums, on purpose."
-   - **See:** `uv run python -c "from app.models.task import Task; print(list(Task.__table__.columns.keys()))"` prints the eight column names.
+   - **Say:** "strings, not database enums, on purpose."
+   - **See:** `uv run python -c "from app.models.task import Task; print(list(Task.__table__.columns.keys()))"` prints the eight column names. The annotation is the type; `| None` means nullable.
 6. Create the table at start-up.
    - **Type:** in `tasks.py` add `from app.models.task import Task` (nothing uses it yet; importing the model is what registers the table on `Base`). In `main.py` add the `lifespan` function: `@asynccontextmanager`, `async with engine.begin() as connection`, `await connection.run_sync(Base.metadata.create_all)`, then `yield`, then `await engine.dispose()`; pass `lifespan=lifespan` to `FastAPI(...)`.
-   - **Say:** "code before the `yield` runs at start-up, after it at shutdown. `create_all` skips tables that exist; lab 9 swaps it for migrations."
-   - **See:** the server reloads and says `Application startup complete`. `docker compose exec db psql -U taskapi -d taskapi -c "\d tasks"` lists the columns: `status` is `character varying(20)`, `created_at` is `timestamp with time zone` with default `now()`.
+   - **Say:** "before the yield: start-up; after: shutdown."
+   - **See:** the server reloads and says `Application startup complete`. `docker compose exec db psql -U taskapi -d taskapi -c "\d tasks"` lists the columns: `status` is `character varying(20)`, `created_at` is `timestamp with time zone` with default `now()`. `create_all` skips tables that exist; lab 9 swaps it for migrations.
 7. POST writes a row.
    - **Type:** in `schemas/task.py` give `TaskRead` `model_config = ConfigDict(from_attributes=True)`. In `tasks.py` import `AsyncSession` and `get_session`, add `SessionDep = Annotated[AsyncSession, Depends(get_session)]`, and rewrite `create_task` as `async def` with `response`, `session: SessionDep` and `body: TaskCreate`: `task = Task(**body.model_dump())`, `session.add(task)`, `await session.commit()`, the `Location` header from `task.id`, `return task`. The old store and id parameters go.
-   - **Say:** "`add` stages, `commit` saves. We never set `id` or the timestamps: the database does. `from_attributes` states that `TaskRead` may be built from an object, not only a dict; FastAPI is lenient here, but `TaskRead.model_validate(task)` in your own code needs it."
-   - **See:** in `/docs` POST `{"title": "First real task", "priority": "high"}`: 201, id 1, `created_at` filled in. `docker compose exec db psql -U taskapi -d taskapi -c "SELECT id, title, status, created_at FROM tasks"` shows the row. Save any file so the server reloads and run the same query: the row is still there. (`GET /api/v1/tasks` still reads the old dictionary and answers `[]`; next step.)
+   - **Say:** "`add` stages, `commit` saves."
+   - **See:** in `/docs` POST `{"title": "First real task", "priority": "high"}`: 201, id 1, `created_at` filled in. `docker compose exec db psql -U taskapi -d taskapi -c "SELECT id, title, status, created_at FROM tasks"` shows the row. Save any file so the server reloads and run the same query: the row is still there. (`GET /api/v1/tasks` still reads the old dictionary and answers `[]`; next step.) We never set `id` or the timestamps: the database does. `from_attributes` states that `TaskRead` may be built from an object, not only a dict; FastAPI is lenient here, but `TaskRead.model_validate(task)` in your own code needs it.
 8. GET reads rows.
    - **Type:** `from sqlalchemy import select` and `Path` from `fastapi`. Add `TaskId = Annotated[int, Path(ge=1, le=2_147_483_647)]` below `SessionDep`. Rewrite `list_tasks` as `async def` with `session: SessionDep`: `select(Task).order_by(Task.id)`, add `.where(Task.status == status)` when a status is given, `result = await session.scalars(statement)`, `return list(result)`. Rewrite `get_task` with `task_id: TaskId`: `await session.get(Task, task_id)`, a 404 `HTTPException` when it is `None`.
-   - **Say:** "`select` builds the SQL, `await` runs it. The id limit is the biggest number the column can hold; beyond it is a 422, not a crash."
-   - **See:** `GET /api/v1/tasks` lists the task from step 7, after a reload. `/api/v1/tasks/1` is found, `/api/v1/tasks/999` is 404, `/api/v1/tasks/99999999999` is 422. POST another task, save a file, `GET /api/v1/tasks` again: both are still there. This is the pay-off of the lesson.
+   - **Say:** "`select` builds the SQL, `await` runs it."
+   - **See:** `GET /api/v1/tasks` lists the task from step 7, after a reload. `/api/v1/tasks/1` is found, `/api/v1/tasks/999` is 404, `/api/v1/tasks/99999999999` is 422. POST another task, save a file, `GET /api/v1/tasks` again: both are still there. This is the pay-off of the lesson. The id limit is the biggest number the column can hold; beyond it is a 422, not a crash.
 9. Validate at the door.
    - **Type:** in `schemas/task.py`, above `TaskCreate`, `reject_unstorable_text(text)`: return `None` as it is; try `text.encode("utf-8")` and on `UnicodeEncodeError` raise `ValueError("must not contain invalid characters")` (`from None`); raise `ValueError("must not contain the NUL character")` when the text contains `\x00`; return the text. In `TaskCreate` and in `TaskUpdate` add `no_unstorable_characters`: `@field_validator("title", "description")`, `@classmethod`, returning `reject_unstorable_text(text)`. In `main.py` add `invalid_request(request, exc)` (with its two comment lines): it answers `Response(json.dumps({"detail": jsonable_encoder(exc.errors())}), status_code=422, media_type="application/json")`, with the imports `json`, `Request`, `Response`, `jsonable_encoder` and `RequestValidationError`, and register it in `create_app()` with `app.add_exception_handler(RequestValidationError, invalid_request)`.
-   - **Say:** "validate at the door: PostgreSQL cannot store these characters, so the client hears 422, not 500. The handler is there because a 422 repeats the bad input, and a lone surrogate cannot be written as UTF-8; `json.dumps` escapes it. Lab 10 replaces this handler."
-   - **See:** in `/docs` POST `{"title": "a\u0000b"}` (and `"a\ud800b"`) answers 422 naming `title`. Optional contrast: before typing the guard the same call is a 500 and the log shows the database error.
+   - **Say:** "validate at the door."
+   - **See:** in `/docs` POST `{"title": "a\u0000b"}` (and `"a\ud800b"`) answers 422 naming `title`. Optional contrast: before typing the guard the same call is a 500 and the log shows the database error. PostgreSQL cannot store these characters, so the client hears 422, not 500. The handler is there because a 422 repeats the bad input, and a lone surrogate cannot be written as UTF-8; `json.dumps` escapes it. Lab 10 replaces this handler.
 10. The rest waits for lab 8.
    - **Type:** `not_until_lab_8()` returning `HTTPException(status_code=501, detail="Not implemented until lab 8")`. In `replace_task`, `update_task` and `delete_task` make the function `async def`, change `task_id` to `TaskId`, drop the `store` parameter and replace the body with `raise not_until_lab_8()`. Delete `utc_now`, `find_task`, the unused imports, and the file `app/api/v1/deps.py`.
-   - **Say:** "an honest 501 beats a route that quietly writes to a dictionary nobody reads."
+   - **Say:** "an honest 501 beats a silent dictionary write."
    - **See:** in `/docs` PUT `/api/v1/tasks/1` with `{"title": "x"}` answers 501 `{"detail": "Not implemented until lab 8"}`; the server is still up after `deps.py` is gone.
 11. Check it.
    - **Type:** from the repository root, `uv run --project checks pytest checks/test_lab_07.py -v`.
-   - **Say:** "the check starts its own database on a free port and reads the table directly."
-   - **See:** all tests pass.
+   - **Say:** "the check reads the table directly."
+   - **See:** all tests pass. The check starts its own database on a free port.
 
 ## Break it on purpose
 

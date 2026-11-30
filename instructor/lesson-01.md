@@ -32,15 +32,42 @@ The student can name the REST constraints and the Richardson maturity levels, an
 
 ## Lab walkthrough
 
-1. Open `server.py`; point at the `books` dictionary. Say: "our fake database, three books". Checkpoint: browser shows the JSON array at `/books` after step 3.
-2. Walk the `BookHandler` class: `do_GET`, `do_POST`, `do_PUT`, `do_DELETE` match the HTTP methods (Java: like `doGet` in a servlet). Checkpoint: student can find where each verb is handled.
-3. Run `python server.py`. Checkpoint: terminal prints "Bookstore API on http://127.0.0.1:8000"; browser `/health` shows `{"status": "ok"}`.
-4. Postman: "List books". Checkpoint: `200`, array of three books.
-5. Postman: "Get one book" with id 1, then change to id 99. Checkpoint: `200`, then `404` with an error body.
-6. Postman: "Create book". Open Headers tab. Checkpoint: `201` and `Location: /books/4`; follow it with a GET.
-7. Postman: "Replace book" (PUT). Checkpoint: `200`, body shows new title, same id.
-8. Postman: "Delete book". Checkpoint: `204`, empty body; list shows one fewer book.
-9. Hand over the worksheet: pause the video, classify all seven endpoints. Answers below.
+1. The data.
+   - **Type:** nothing; open `server.py` and point at the `books` dictionary.
+   - **Say:** "our fake database, three books."
+   - **See:** the dictionary with three books; the browser shows them as a JSON array at `/books` after step 3.
+2. The handler.
+   - **Type:** nothing; walk the `BookHandler` class: `do_GET`, `do_POST`, `do_PUT`, `do_DELETE` match the HTTP methods (Java: like `doGet` in a servlet).
+   - **Say:** "one method per verb."
+   - **See:** the student can find where each verb is handled.
+3. Run it.
+   - **Type:** `python server.py`.
+   - **Say:** "a real server, nothing hidden."
+   - **See:** the terminal prints "Bookstore API on http://127.0.0.1:8000"; the browser at `/health` shows `{"status": "ok"}`.
+4. List books.
+   - **Type:** nothing; in Postman send "List books".
+   - **Say:** "a collection is a noun."
+   - **See:** `200` and an array of three books.
+5. One book.
+   - **Type:** nothing; in Postman send "Get one book" with id 1, then change the id to 99.
+   - **Say:** "an id in the path."
+   - **See:** `200`, then `404` with an error body.
+6. Create a book.
+   - **Type:** nothing; in Postman send "Create book" and open the Headers tab.
+   - **Say:** "created, and here is where."
+   - **See:** `201` and `Location: /books/4`; follow it with a GET.
+7. Replace a book.
+   - **Type:** nothing; in Postman send "Replace book" (PUT).
+   - **Say:** "replace means send it all."
+   - **See:** `200`, the body shows the new title and the same id.
+8. Delete a book.
+   - **Type:** nothing; in Postman send "Delete book".
+   - **Say:** "gone, nothing left to say."
+   - **See:** `204` with an empty body; the list shows one book fewer.
+9. The worksheet.
+   - **Type:** nothing; hand over the worksheet and pause the video.
+   - **Say:** "classify all seven endpoints."
+   - **See:** the students' answers against the table below (instructor only).
 
 Worksheet answers (instructor only):
 

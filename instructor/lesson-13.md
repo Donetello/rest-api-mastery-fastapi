@@ -36,7 +36,7 @@ The student can stop a list endpoint from returning everything and a login route
 - Offset paging reads and throws away every row it skips, and a task added meanwhile shifts the next page. Cursor (keyset) paging asks "after this id". Explained, not built. Keyword: keyset.
 - Indexes for the filters: `(owner_id, status)` and `(owner_id, due_date)`, because every query starts with the owner. Keyword: composite index.
 - Rate limiting: a fixed window counts requests per key, then 429, `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`. Login per IP address, the task routes per user. Keyword: fixed window.
-- The client address is the connection's, never `X-Forwarded-For`: any client can write that header. uvicorn believes it from `127.0.0.1` unless started with `--no-proxy-headers`, which is how this lab runs; behind a real proxy you list trusted addresses instead (lab 18). Keyword: spoofable.
+- The client address is the connection's, never `X-Forwarded-For`: any client can write it. This lab runs uvicorn with `--no-proxy-headers`; behind a real proxy, list trusted addresses (lab 18). Keyword: spoofable.
 - The counters live in one object per app, behind a dependency, so lab 19 can put Redis behind it. Keyword: swap the store.
 
 ## Lab walkthrough

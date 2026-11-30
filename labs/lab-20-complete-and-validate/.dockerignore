@@ -1,0 +1,10 @@
+# Only the application, its migrations and the start script go into the image.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!migrations/
+!app/
+!scripts/start.sh
+**/__pycache__
+**/*.pyc

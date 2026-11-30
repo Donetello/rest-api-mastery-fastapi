@@ -106,9 +106,11 @@ def run_in_lab(
     """
     with ExitStack() as stack:
         folder, env = stack.enter_context(_lab_copy(n, None, env))
-        if with_services and (folder / "compose.yaml").is_file():
+        if (folder / "compose.yaml").is_file():
+            # Always: a command may start a stack of its own (lab 20's validate.py), and a crash must not leave it.
             stack.callback(_compose_down, folder, env)
-            _prepare_services(folder, env, load_check_config(folder))
+            if with_services:
+                _prepare_services(folder, env, load_check_config(folder))
         return subprocess.run(
             _resolve(args, env),
             cwd=folder,

@@ -169,3 +169,18 @@ def test_compose_mode_failure_shows_the_container_logs(tmp_path, monkeypatch):
         with harness.running_lab(97, env={"COMPOSE_PROJECT_NAME": "check-lab97-bad"}):
             pass
     assert containers_of("check-lab97-bad") == ""
+
+
+@needs_docker
+def test_run_in_lab_removes_a_stack_the_command_itself_started(tmp_path, monkeypatch):
+    """Lab 20's validate script starts its own stack: the harness must still remove it, as a safety net."""
+    lab = make_compose_lab(tmp_path / "lab-97-compose", SERVE)
+    monkeypatch.setattr(harness, "lab_dir", lambda n: lab)
+    result = harness.run_in_lab(
+        97,
+        ["docker", "compose", "up", "-d", "--wait"],
+        with_services=False,
+        env={"COMPOSE_PROJECT_NAME": "check-lab97-left"},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert containers_of("check-lab97-left") == ""

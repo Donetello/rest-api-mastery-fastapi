@@ -12,7 +12,7 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running.
 
 | File | Purpose |
 |---|---|
-| `Dockerfile` | two stages. **build**: `uv sync --locked --no-dev` installs the locked dependencies into `/opt/venv`. **run**: the same pinned Python image, the venv, `app/`, `migrations/`, `alembic.ini` and `scripts/start.sh`, nothing else (no uv, no dev tools, no tests). A fixed non-root user (uid 10001) and a `HEALTHCHECK` on `/api/v1/health` using Python's standard library. Base images are pinned by tag and digest |
+| `Dockerfile` | two stages. **build**: `uv sync --locked --no-dev` installs the locked dependencies into `/opt/venv`. **run**: the same pinned Python image, the venv, `app/`, `migrations/`, `alembic.ini` and `scripts/start.sh`, nothing else (no uv, no dev tools, no tests). A fixed non-root user (uid 10001), `ENVIRONMENT=production` as the image's default (so the unauthenticated `/api/v1/demo/` routes are not mounted unless Compose asks for `local`) and a `HEALTHCHECK` on `/api/v1/health` using Python's standard library. Base images are pinned by tag and digest |
 | `.gitignore`, `.gitattributes` | so that a repository made from this folder never commits `.env` or `.venv`, and keeps `start.sh` and the Dockerfile on LF endings |
 | `.dockerignore` | excludes everything, then lets back in only what the image needs: `.env`, `tests/`, `starter/`, `.git` and friends can never reach the image |
 | `scripts/start.sh` | the container's start command: `alembic upgrade head`, then `exec uvicorn ... --host 0.0.0.0 --port 8000 --no-proxy-headers`. LF line endings (`.gitattributes` keeps them), and the image sets the executable bit itself, whatever the host's file mode |

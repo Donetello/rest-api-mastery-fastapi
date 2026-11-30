@@ -59,9 +59,12 @@ public one. Render's public URL serves every path, so on Render either put a pro
 
 ## `ENVIRONMENT=production`
 
-`render.yaml` sets it. In this app the one consequence is that the local-only routes under `/api/v1/demo/` (slow and
-failing endpoints from the async lesson, not in the OpenAPI document either) are not mounted: they answer 404.
-Nothing else changes behaviour, so the setting is a label you must not forget, not a security feature.
+The image itself sets it (`ENV ENVIRONMENT=production` in the run stage of the `Dockerfile`), and `render.yaml` repeats it.
+Without the variable the app's default is `local`, which mounts the unauthenticated routes under `/api/v1/demo/` (slow and
+failing endpoints from the async lesson, not in the OpenAPI document either); in production they are not mounted and answer
+404. `compose.yaml` passes `${ENVIRONMENT:-local}` to the container, so the local stack keeps them for the lessons, and a
+host that starts the image without setting anything now gets production. Nothing else changes behaviour, so the setting
+is a label you must not forget on other hosts, not a security feature.
 
 ## What to change for a real deployment
 

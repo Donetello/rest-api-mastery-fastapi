@@ -95,6 +95,32 @@ def test_image_has_no_env_file_or_tests(lab_env):
     assert run_in(api_container, "python", "-c", "import fastapi, asyncpg, alembic").returncode == 0
 
 
+def demo_status_in_image(image: str, *environment: str) -> str:
+    """The status of the unauthenticated `/demo` route in the image's own app, started with only the
+    variables given (the app is called in-process; no lifespan, so no database is needed)."""
+    code = (
+        "from fastapi.testclient import TestClient; from app.main import app; "
+        "print(TestClient(app).get('/api/v1/demo/slow/async').status_code)"
+    )
+    command = ["docker", "run", "--rm", "-e", "SECRET_KEY=" + "x" * 40]
+    for variable in environment:
+        command += ["-e", variable]
+    done = subprocess.run([*command, image, "python", "-c", code], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.strip()
+
+
+def test_image_defaults_to_production_so_demo_routes_are_absent(api, lab_env):
+    image = subprocess.run(
+        ["docker", "inspect", "--format", "{{.Image}}", container(lab_env, "api")],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()  # fmt: skip
+    # No ENVIRONMENT given to `docker run`: whatever the image itself defaults to.
+    assert demo_status_in_image(image) == "404"
+    # The check can tell the difference: asked for local, the same image mounts the unauthenticated routes.
+    assert demo_status_in_image(image, "ENVIRONMENT=local") == "200"
+
+
 def test_exports_work_in_the_container(api):
     email = f"export-{uuid.uuid4().hex[:8]}@example.com"
     register(api, email)

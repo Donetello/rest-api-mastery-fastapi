@@ -9,6 +9,7 @@ RUN uv sync --locked --no-dev --no-install-project
 # Stage 2, run: the same Python, the virtual environment and the code. No uv, no tests, no dev tools.
 FROM python:3.13.3-slim-bookworm@sha256:56a11364ffe0fee3bd60af6d6d5209eba8a99c2c16dc4c7c5861dc06261503cc
 ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ENV ENVIRONMENT=production
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
     && mkdir /srv/exports /srv/outbox \
     && chown app /srv/exports /srv/outbox

@@ -25,7 +25,7 @@ Run through this before pressing record, for every lesson.
 ## Known gaps to settle before recording
 
 - **Lab 18's demo steps were never run during the build.** The demo repository, the pipeline and the image registry steps need the
-  instructor's own GitHub account, so the repository course never created, pushed or published anything. The image tag line in
+  instructor's own GitHub account, so the build never created, pushed or published anything. The image tag line in
   the workflow (`type=sha,prefix=,format=long`) is therefore confirmed for the first time at the first on-camera pipeline run. Do a
   dry run in a private demo repository before recording, and delete it afterwards.
 - **`/metrics` and `/docs` are public** on the documented Render deployment: Render's URL serves every path, and nothing in the

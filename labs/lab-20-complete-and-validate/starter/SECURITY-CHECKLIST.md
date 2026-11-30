@@ -20,3 +20,7 @@ These are choices, not open risks: each is true of the finished API and belongs 
 - `GET /metrics` has no authentication; publish it only to the monitoring network (`README.md`, `deploy/README.md`).
 - `POST /auth/register` is not rate limited and a user may own any number of tasks; put a quota or a web application firewall in front if the service is public.
 - The login limit counts per connection address, not per account.
+- `GET /admin/users` is not paginated: it returns every user.
+- Exports have no quota and no clean-up: a user may ask for as many as they like, and the files stay in `exports/` until someone removes them.
+- Reuse detection and logout revoke refresh tokens only. An access token that was already issued keeps working until it expires (up to 15 minutes).
+- Migrations run when the container starts, so two replicas starting at the same moment race to apply them; run `alembic upgrade head` as one step before starting replicas.

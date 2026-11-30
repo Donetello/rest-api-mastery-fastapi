@@ -3,7 +3,8 @@
 Until now the tasks lived in a Python dictionary, so every save under `--reload` emptied
 them. This lab moves three routes to a real database: PostgreSQL in a Docker container,
 reached through SQLAlchemy 2 (async) and the `asyncpg` driver. The schemas from lab 6 do
-not change, apart from one line that lets `TaskRead` read a database row.
+not change, apart from the line that lets `TaskRead` read a database row and the guard against characters
+PostgreSQL cannot store (a `NUL` or a lone surrogate in `title` or `description` is a 422, not a 500).
 
 Docker Desktop (or Docker Engine with the Compose plugin) must be running.
 

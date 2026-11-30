@@ -19,7 +19,7 @@ Open the [front page](../README.md) and scroll to the course map.
 - Twenty rows: one lesson, one lab folder and one run-sheet each. Each lab is a complete, working copy that builds on the one before.
 - Labs 1 to 3 are concepts (REST, HTTP, the API contract); lab 4 is the first FastAPI app; labs 5 to 20 grow it into the finished Task
   Management API.
-- Say: the repository holds code, run-sheets and design notes, with no slides or handouts; all data is dummy.
+- Say: the repository holds code, run-sheets and a record of the decisions made, with no slides or handouts; all data is dummy.
 
 ## Part 2: Start the finished API (3 min)
 

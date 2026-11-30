@@ -6,7 +6,7 @@
 
 The working material for a 20-lesson video course on building REST APIs with FastAPI. Every lesson has a lab folder
 (`labs/`) that builds on the one before it and ends in a complete Task Management API, and an instructor run-sheet
-(`instructor/`) that guides the recording of that lesson. The repository holds the code, the run-sheets and the design notes under `docs/`; there are no slides or student handouts.
+(`instructor/`) that guides the recording of that lesson. The repository holds the code, the run-sheets, and the decisions record and client walkthrough under `docs/`; there are no slides or student handouts.
 
 ## See the finished API in one command
 

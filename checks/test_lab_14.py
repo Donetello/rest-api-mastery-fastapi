@@ -299,7 +299,7 @@ def test_csv_contains_only_callers_tasks(api):
     assert [row[1] for row in bob_rows[1:]] == ["Bob 0", "Bob 1"]
 
 
-def test_exports_path_is_not_parsed_as_task_id(api):
+def test_export_routes_work_and_are_registered_before_task_id_and_bare_exports_is_422(api):
     """The working export routes are not taken for task routes, and the routes are registered literal-first.
     GET /tasks/exports (no id, not in the contract) is still a 422 from path.task_id: the order changes nothing there."""
     headers = new_user(api)

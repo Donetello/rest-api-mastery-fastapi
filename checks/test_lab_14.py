@@ -300,6 +300,8 @@ def test_csv_contains_only_callers_tasks(api):
 
 
 def test_exports_path_is_not_parsed_as_task_id(api):
+    """The working export routes are not taken for task routes, and the routes are registered literal-first.
+    GET /tasks/exports (no id, not in the contract) is still a 422 from path.task_id: the order changes nothing there."""
     headers = new_user(api)
     export = start_export(api, headers)  # POST /tasks/exports is the export, not a task
     resp = api.get(f"{EXPORTS}/{export['id']}", headers=headers)
@@ -309,6 +311,9 @@ def test_exports_path_is_not_parsed_as_task_id(api):
     assert paths.index(EXPORTS) < paths.index(f"{TASKS}/{{task_id}}")  # registered first
     assert paths.index(f"{EXPORTS}/{{export_id}}") < paths.index(f"{TASKS}/{{task_id}}")
     assert api.get(f"{TASKS}/{export['id']}", headers=headers).status_code == 404  # a task id is still a task id
+    bare = api.get(EXPORTS, headers=headers)  # documented behaviour: no such route, so "exports" is read as a task id
+    assert bare.status_code == 422, bare.text
+    assert [error["field"] for error in problem(bare)["errors"]] == ["path.task_id"]
 
 
 def test_openapi_documents_the_exports(api):

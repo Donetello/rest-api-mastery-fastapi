@@ -6,7 +6,7 @@ from app.config import get_settings
 api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
-api_router.include_router(exports.router)  # before tasks: "exports" is not a task id
+api_router.include_router(exports.router)  # literal paths before parameter paths (/tasks/exports, then /tasks/{task_id})
 api_router.include_router(tasks.router)
 api_router.include_router(users.router)
 api_router.include_router(admin.router)

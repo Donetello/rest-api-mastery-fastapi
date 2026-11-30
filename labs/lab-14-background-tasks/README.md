@@ -46,14 +46,14 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running.
 - **The e-mail goes to a file.** `OutboxEmailSender` writes `{"to", "subject", "body", "sent_at"}` as one JSON file per
   message into `OUTBOX_DIR`. It never contains a password or a token. Behind the `EmailSender` protocol a real SMTP or
   provider sender replaces it without touching the route.
-- **`/tasks/exports` is registered before `/tasks/{task_id}`** in `router.py`, so the word `exports` is never read as a task id.
+- **`/tasks/exports` is registered before `/tasks/{task_id}`** in `router.py`: literal paths before parameter paths is the habit. Today the order changes nothing you can observe: `POST /tasks/exports` and the id routes (`/tasks/exports/7`) match the same either way. `GET /tasks/exports` with no id is not in the contract and answers 422 from `path.task_id` (the word `exports` read as a task id), whatever the order; adding a list route later is where the order starts to matter.
 - **The limit of this design.** The work lives in the memory of one server process. Stop the server while an export
   runs and the export stays `running` for ever, because nothing remembers it was in flight; a second worker process cannot
   take over a job it never heard of; a job cannot be retried or scheduled for later. A task queue (a worker process, a broker
   such as Redis, retries) is what adds that. Lesson 14 shows both, and says where a queue is the better tool.
 - **One quirk of uvicorn.** While a background function runs, the connection that carried its request is not given the next
   request: a client that reuses that connection (a Python `httpx.Client`, for example) waits for the background function to
-  finish before its next call is answered. A new connection (every `curl` call, a second tab) is served at once.
+  finish before its next call is answered. A new connection (every `curl` call) is served at once.
 
 ## Start it
 
@@ -116,7 +116,7 @@ The seed users all have the password `Password123!`.
 
   The first answers `202` with `location: /api/v1/tasks/exports/1`. The second says `running` and later `done`, with a
   `download_url`. The third is `409` until the export is done and then the CSV, in `exports/export-1.csv` on disk.
-  Use curl (or several browser tabs) for the polling; see the quirk above.
+  Use curl for the polling; see the quirk above.
 - **A failing job.** Put `EXPORTS_DIR=README.md/exports` in `.env`, restart, ask for an export: it ends `failed`, the
   server log shows the exception, and the server keeps answering. The same trick with `OUTBOX_DIR=README.md/outbox` makes
   the e-mail fail: registration is still 201.

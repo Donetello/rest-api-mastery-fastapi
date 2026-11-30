@@ -2,11 +2,55 @@
 
 [![Checks](https://github.com/Donetello/rest-api-mastery-fastapi/actions/workflows/checks.yml/badge.svg?branch=build/course-labs)](https://github.com/Donetello/rest-api-mastery-fastapi/actions/workflows/checks.yml)
 
-This is the instructor repository for a 20-lesson video course on building REST
-APIs with FastAPI. Each lesson has a working lab folder that builds on the one
-before it, ending in a complete Task Management API, and an instructor run-sheet
-that guides the recording of that lesson. Every lab is started and exercised by
-automated checks on every push.
+## What this is
+
+The working material for a 20-lesson video course on building REST APIs with FastAPI. Every lesson has a lab folder
+(`labs/`) that builds on the one before it and ends in a complete Task Management API, and an instructor run-sheet
+(`instructor/`) that guides the recording of that lesson. The repository holds code and run-sheets only.
+
+## See the finished API in one command
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with the Compose plugin), running.
+From the repository root:
+
+```
+cd labs/lab-20-complete-and-validate
+docker compose up -d --build --wait
+```
+
+This builds the image, starts PostgreSQL, Redis and a small stand-in notification service, applies the database migrations,
+loads demo data and returns when everything is healthy. Then open the interactive API documentation:
+
+**http://127.0.0.1:8000/docs**
+
+Use the lock icon (Authorize) and sign in as the demo user. All accounts are demo data with a public, fake password and exist
+only on your machine:
+
+| Field | Value |
+|---|---|
+| `username` | `alice@example.com` |
+| `password` | `Password123!` |
+
+If port 8000 or 5432 is taken, copy `.env.example` to `.env` in that folder and change `API_PORT` or `DB_PORT` first.
+To stop and delete everything again: `docker compose down -v`.
+
+`python scripts/validate.py` in the same folder checks the whole stack without a click (seven stages, one `PASS` or `FAIL` line
+each; it needs Docker and [uv](https://docs.astral.sh/uv/)). [docs/client-walkthrough.md](docs/client-walkthrough.md) is a
+ten-minute order of play for looking through the repository.
+
+## How a lesson is recorded
+
+Each run-sheet in `instructor/` has the same sections: outcome, before recording, opening, concepts, a lab walkthrough, break it
+on purpose, recap, and timing. The run-sheets are prompts and key phrases, not scripts to read aloud. A lesson runs 25 to 35
+minutes: about 8 to 10 concepts, 15 to 20 minutes of live lab, and a 2-minute recap. In the lab part the instructor starts from
+the previous lab's folder and types the new code live, one step at a time, and every step ends with something visible (a page, a
+response, a test result). The "break it on purpose" items are failures the instructor causes deliberately and then fixes, such as a
+forgotten commit or a replayed refresh token. `instructor/recording-checklist.md` lists the setup for each recording.
+
+**Starter files.** Some labs have a `starter/` folder. A lesson that is 25 to 35 minutes long cannot type everything, so the
+instructor types at most 160 lines per lesson live (a check enforces it) and copies the rest in from `starter/`: boilerplate that
+does not change what the student sees, such as imports, a model's columns, a test fixture or a Postman collection. The ideas a
+lesson teaches are never in `starter/`; they are typed on camera. Each lab's README says what its `starter/` holds.
 
 ## Course map
 
@@ -33,10 +77,27 @@ automated checks on every push.
 | 19 | Performance, caching and observability | [lab-19-caching-observability](labs/lab-19-caching-observability) | [lesson-19](instructor/lesson-19.md) | Redis in the Compose stack: the two task reads are cached per user (`X-Cache: hit` or `miss`) under a versioned key that every write bumps after its commit, the rate limiter keeps its counters in Redis (a Lua script) and survives an API restart, and a Redis outage never breaks the API (the cache steps aside, the API limiter fails open, the login limiter fails closed); observability: a request id on every response and log line, JSON logs that never hold bodies, `Authorization`, `Cookie` or query strings, Prometheus metrics at `GET /metrics` labelled by route template, and `GET /api/v1/health/ready` naming the dependency that is down beside the unchanged liveness route (the contract's last pending operation, so `contract/pending.txt` is empty); a k6 load test that runs from Docker and measures the cache; 240 tests (the new ones use a real Redis, database 15), coverage about 98% |
 | 20 | Complete and validate | [lab-20-complete-and-validate](labs/lab-20-complete-and-validate) | [lesson-20](instructor/lesson-20.md) | The finished API proven without a click: `docker compose up -d --build --wait` is the whole start (the container seeds the demo users when Compose says so, never otherwise), and `python scripts/validate.py` runs seven stages, one `PASS` or `FAIL` line each, and removes everything it started: the stack comes up healthy, the seed signs Alice in, the lab's 275 tests pass (coverage about 98%), the live container's `/openapi.json` keeps the contract (`contract/pending.txt` is empty), a Newman collection in Docker passes (77 assertions over the whole journey and the cases that must be refused: no token, another user's task, an invalid body, a bad or logged-out refresh token), and ruff is clean; `SECURITY-CHECKLIST.md` gives each OWASP API Top 10 (2023) risk the code that closes it and a test that exists; the final README starts, tests, validates, load tests and points to deployment |
 
+## Checks
+
+Every push runs the Checks workflow (the badge at the top): one job for repository-wide checks (run-sheet structure, the
+typing budget, the front page's links, no `.env` files tracked) and one job for each of the 20 labs, which starts that lab as its README says
+and exercises it. Locally, from the repository root: `uv run --project checks pytest checks -v` (about 8 minutes, needs Docker).
+Test counts quoted in the course map and in the run-sheets are what was observed when they were written and will drift if code changes.
+
 ## Adjusting the course
 
-The split of topics across the 20 labs is adjustable to your course content:
-labs can be merged, split or reordered, and each lab folder is a complete,
-working copy, so a change stays local to the lessons it touches.
+The split of topics across the 20 labs is adjustable to your course content: labs can be merged, split or reordered, and each
+lab folder is a complete, working copy, so a change stays local to the lessons it touches.
 
-Design choices and their alternatives are listed in [docs/decisions.md](docs/decisions.md).
+## Decisions
+
+Design choices and their alternatives (15 of them, with the pick and what happened during the build) are in
+[docs/decisions.md](docs/decisions.md).
+
+## Not included
+
+- No slides and no student handouts: the course material is the code and the run-sheets.
+- No real data and no real secrets: all users, tasks and e-mail addresses are dummy data, and every key and password in the
+  repository is an obviously fake value for local use.
+- Nothing is deployed or published by the labs: the Docker, pipeline and Render files in lab 18 and later are ready to use,
+  but nothing has been pushed to a registry or a hosting account.

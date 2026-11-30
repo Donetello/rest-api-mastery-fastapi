@@ -173,7 +173,7 @@ def test_lab_ci_workflow_is_valid():
     for command in ("ruff check", "ruff format --check", "uv run pytest", "scripts.contract_check", "uv sync --locked"):
         assert command in text, command
     assert "ghcr.io/${{ github.repository }}" in text and "secrets.GITHUB_TOKEN" in text
-    assert "type=sha" in text and "type=raw,value=latest,enable={{is_default_branch}}" in text
+    assert "type=raw,value=latest,enable={{is_default_branch}}" in text
     assert "cache-from: type=gha" in text
     push = next(s for s in jobs["build"]["steps"] if s.get("uses", "").startswith("docker/build-push-action"))
     assert push["with"]["push"] == "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
@@ -239,3 +239,17 @@ def test_contract_check_and_lint_pass():
     for command in (["ruff", "check", "."], ["ruff", "format", "--check", "."]):
         lint = run_in_lab(LAB, ["uv", "run", *command], with_services=False)
         assert lint.returncode == 0, lint.stdout[-2000:] + lint.stderr[-2000:]
+
+
+def test_the_documented_image_tag_is_the_one_the_workflow_produces():
+    text = (lab_dir(LAB) / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    (rule,) = re.findall(r"^\s*(type=sha\S*)$", text, re.MULTILINE)
+    attributes = dict(part.split("=", 1) for part in rule.split(",")[1:])
+    assert attributes.get("format") == "long"  # the whole commit SHA, as the guide says
+    prefix = attributes.get("prefix", "sha-")  # docker/metadata-action's default prefix
+    produced = f"{prefix}<commit sha>"
+    for guide in ("deploy/README.md", "starter/deploy/README.md"):
+        words = (lab_dir(LAB) / guide).read_text(encoding="utf-8")
+        assert f"ghcr.io/owner/repo:{produced}" in words, guide
+        assert "`latest` and `" + produced + "`" in words, guide
+    assert workflow()["concurrency"]["cancel-in-progress"] == "${{ github.ref != 'refs/heads/main' }}"

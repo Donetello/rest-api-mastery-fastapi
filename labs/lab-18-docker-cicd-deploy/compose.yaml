@@ -13,6 +13,7 @@ services:
       NOTIFY_BASE_URL: http://notify:8000
       ENVIRONMENT: ${ENVIRONMENT:-local}
       # The fake development key, so a fresh clone starts. A real deployment sets a real one.
+      # This default is a public fake, for local use only: never run it anywhere reachable.
       SECRET_KEY: ${SECRET_KEY:-change-me-this-is-a-fake-dev-key-0000}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
     ports:

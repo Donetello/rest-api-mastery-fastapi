@@ -82,11 +82,16 @@ def running_lab(
             command += config["uvicorn_args"]
             process = stack.enter_context(_background_process(command, folder, env))
         elif mode == "compose":
-            _run(["docker", "compose", "up", "-d", "--build", "--wait"], folder, env)
+            _start_compose_stack(folder, env)
         else:
             raise ValueError(f"unknown check mode {mode!r} in lab.toml")
         url = f"http://127.0.0.1:{env['API_PORT']}"
-        _wait_for_health(url + config["health"], folder, process)
+        try:
+            _wait_for_health(url + config["health"], folder, process)
+        except RuntimeError as error:
+            if mode == "compose":
+                raise RuntimeError(f"{error}\n{_compose_logs(folder, env)}") from None
+            raise
         yield url
 
 
@@ -191,6 +196,31 @@ def _prepare_services(folder: Path, env: dict[str, str], config: dict) -> None:
         _run(["docker", "compose", "up", "-d", "--wait", *config["services"]], folder, env)
     if config["migrate"]:
         _run(["uv", "run", "alembic", "upgrade", "head"], folder, env)
+
+
+def _start_compose_stack(folder: Path, env: dict[str, str]) -> None:
+    """Build and start every service and wait until each is healthy; show the logs if one is not.
+
+    Compose mode does not honour `migrate = true`: the container applies its own migrations.
+    """
+    try:
+        _run(["docker", "compose", "up", "-d", "--build", "--wait"], folder, env)
+    except RuntimeError as error:
+        raise RuntimeError(f"{error}\n{_compose_logs(folder, env)}") from None
+
+
+def _compose_logs(folder: Path, env: dict[str, str]) -> str:
+    result = subprocess.run(
+        _resolve(["docker", "compose", "logs", "--no-color", "--tail", "40"], env),
+        cwd=folder,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+    )
+    return f"--- container logs ---\n{result.stdout[-4000:]}{result.stderr[-1000:]}"
 
 
 def _compose_down(folder: Path, env: dict[str, str]) -> None:

@@ -1,0 +1,4 @@
+[check]
+mode = "compose"  # the check starts the whole stack, API included; the lab's own suite needs only `services`
+services = ["db", "notify"]
+health = "/api/v1/health"

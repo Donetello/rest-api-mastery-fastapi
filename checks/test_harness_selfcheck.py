@@ -1,5 +1,8 @@
 """The harness itself: free ports, .env from .env.example, starter overlay, process stopped on exit."""
 
+import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import httpx
@@ -109,3 +112,60 @@ def test_lab_runs_on_the_ports_a_check_chose(fake_labs):
     with harness.running_lab(99, env=chosen) as url:
         assert url == f"http://127.0.0.1:{chosen['API_PORT']}"
         assert httpx.get(url + "/env/DB_PORT").text == chosen["DB_PORT"]
+
+
+# Compose mode, with a tiny service from the Python image the labs already use.
+COMPOSE_IMAGE = "python:3.13.3-slim-bookworm"
+HEALTH_PROBE = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"
+SERVE = "import http.server as h; h.HTTPServer(('0.0.0.0', 8000), h.SimpleHTTPRequestHandler).serve_forever()"
+CRASH = "print('boom-marker-from-the-container'); raise SystemExit(3)"
+needs_docker = pytest.mark.skipif(shutil.which("docker") is None, reason="Docker is not installed")
+
+
+def make_compose_lab(folder: Path, program: str) -> Path:
+    folder.mkdir()
+    (folder / "lab.toml").write_text('[check]\nmode = "compose"\nhealth = "/"\n', encoding="utf-8")
+    compose = {
+        "services": {
+            "api": {
+                "image": COMPOSE_IMAGE,
+                "command": ["python", "-c", program],
+                "ports": ["127.0.0.1:${API_PORT}:8000"],
+                "healthcheck": {
+                    "test": ["CMD", "python", "-c", HEALTH_PROBE],
+                    "interval": "1s",
+                    "timeout": "3s",
+                    "retries": 30,
+                },
+            }
+        }
+    }
+    (folder / "compose.yaml").write_text(json.dumps(compose), encoding="utf-8")
+    return folder
+
+
+def containers_of(project: str) -> str:
+    return subprocess.run(
+        ["docker", "ps", "-aq", "--filter", f"label=com.docker.compose.project={project}"],
+        capture_output=True, text=True,
+    ).stdout.strip()
+
+
+@needs_docker
+def test_compose_mode_starts_the_stack_waits_for_health_and_removes_it(tmp_path, monkeypatch):
+    lab = make_compose_lab(tmp_path / "lab-97-compose", SERVE)
+    monkeypatch.setattr(harness, "lab_dir", lambda n: lab)
+    with harness.running_lab(97, env={"COMPOSE_PROJECT_NAME": "check-lab97-ok"}) as url:
+        assert httpx.get(url + "/", trust_env=False).status_code == 200
+        assert containers_of("check-lab97-ok")
+    assert containers_of("check-lab97-ok") == ""
+
+
+@needs_docker
+def test_compose_mode_failure_shows_the_container_logs(tmp_path, monkeypatch):
+    lab = make_compose_lab(tmp_path / "lab-97-compose", CRASH)
+    monkeypatch.setattr(harness, "lab_dir", lambda n: lab)
+    with pytest.raises(RuntimeError, match="boom-marker-from-the-container"):
+        with harness.running_lab(97, env={"COMPOSE_PROJECT_NAME": "check-lab97-bad"}):
+            pass
+    assert containers_of("check-lab97-bad") == ""

@@ -1,0 +1,5 @@
+# Keep LF in files that run inside Linux containers, even when checked out on Windows.
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf

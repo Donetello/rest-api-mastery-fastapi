@@ -17,7 +17,7 @@ from app.api.v1.deps import get_cache, get_notifier, get_redis
 from app.config import get_settings
 from app.core.rate_limit import InMemoryStore
 from app.core.security import create_access_token
-from app.db.session import commit_then_run_hooks, get_session
+from app.db.session import get_session
 from app.main import app
 from app.models.user import User
 from app.services.email import get_email_sender

@@ -113,18 +113,9 @@ async def count_request(
     who: str,
     limit: int,
     window_seconds: int,
-    store_down: Literal["open", "closed"],
 ) -> None:
     key = f"{name}:{who}"
-    try:
-        count = await store.hit(key, window_seconds)
-    except StoreUnavailable:
-        if store_down == "closed":  # no counter, so nobody may try: for guessable secrets
-            raise ServiceUnavailableError(
-                "Rate limiting is unavailable. Try again shortly."
-            ) from None
-        logger.warning("The %s limit is not applied: its store is unavailable", name)
-        return  # open: the limit protects capacity, and an outage must not become a second one
+    count = await store.hit(key, window_seconds)
     headers = {
         "X-RateLimit-Limit": str(limit),
         "X-RateLimit-Remaining": str(max(limit - count, 0)),
@@ -143,7 +134,6 @@ def rate_limit(
     limit: int,
     window_seconds: int,
     key: Literal["ip", "user"],
-    store_down: Literal["open", "closed"] = "open",
 ) -> Callable[..., Awaitable[None]]:
     """A dependency: `limit` requests per `window_seconds` for each IP address or each user.
 
@@ -154,11 +144,11 @@ def rate_limit(
     async def limit_by_ip(request: Request, response: Response, store: StoreDep) -> None:
         # The connection's address: with --no-proxy-headers no header can change it.
         address = request.client.host if request.client else "unknown"
-        await count_request(store, response, name, address, limit, window_seconds, store_down)
+        await count_request(store, response, name, address, limit, window_seconds)
 
     async def limit_by_user(
         user: Annotated[User, Depends(get_current_user)], response: Response, store: StoreDep
     ) -> None:
-        await count_request(store, response, name, str(user.id), limit, window_seconds, store_down)
+        await count_request(store, response, name, str(user.id), limit, window_seconds)
 
     return limit_by_user if key == "user" else limit_by_ip

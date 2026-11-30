@@ -97,20 +97,6 @@ def get_task_repository(session: SessionDep, user: CurrentUser) -> TaskRepositor
 TaskRepositoryDep = Annotated[TaskRepository, Depends(get_task_repository)]
 
 
-def forget_cached_tasks_after_commit(
-    session: SessionDep, user: CurrentUser, cache: CacheDep
-) -> None:
-    """For a write: the user's cached pages go stale, but only once the change is committed.
-
-    Forgetting before the commit would let a read in between cache the old data under the new
-    version, and serve it until it expires.
-    """
-    session.info.setdefault("after_commit", []).append(lambda: cache.invalidate_user(user.id))
-
-
-InvalidatesTasks = Depends(forget_cached_tasks_after_commit)
-
-
 def get_export_repository(session: SessionDep, user: CurrentUser) -> ExportRepository:
     return ExportRepository(session, user.id)
 

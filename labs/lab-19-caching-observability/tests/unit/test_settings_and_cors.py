@@ -23,14 +23,14 @@ def test_the_notification_url_defaults_to_the_documented_one(monkeypatch: pytest
     monkeypatch.delenv("NOTIFY_PORT", raising=False)
     monkeypatch.delenv("NOTIFY_BASE_URL", raising=False)
 
-    assert settings().notify_base_url == "http://localhost:8100"
+    assert settings().notify_base_url == "http://127.0.0.1:8100"
 
 
 def test_the_notification_url_follows_notify_port(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("NOTIFY_BASE_URL", raising=False)
     monkeypatch.setenv("NOTIFY_PORT", "18100")
 
-    assert settings().notify_base_url == "http://localhost:18100"
+    assert settings().notify_base_url == "http://127.0.0.1:18100"
 
 
 def test_an_explicit_notification_url_wins_over_the_port(monkeypatch: pytest.MonkeyPatch):

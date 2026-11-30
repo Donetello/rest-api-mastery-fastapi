@@ -7,7 +7,6 @@ from pydantic import BaseModel
 from app.api.v1.deps import (
     CacheDep,
     CurrentUser,
-    InvalidatesTasks,
     NotifierDep,
     TaskRepositoryDep,
 )

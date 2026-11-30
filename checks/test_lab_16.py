@@ -9,6 +9,7 @@ import uuid
 
 import httpx
 import pytest
+import yaml
 
 from harness import lab_dir, run_in_lab
 from helpers import auth_headers, problem, register
@@ -61,6 +62,7 @@ check_mutated("path_added", lambda d: d["paths"].update({"/api/v1/extra": {"get"
 check_mutated("error_removed", lambda d: d["paths"]["/api/v1/tasks"]["get"]["responses"].pop("401"))
 check_mutated("success_changed", change_success)
 check_mutated("property_renamed", rename_property)
+check_mutated("status_undeclared", lambda d: d["paths"]["/api/v1/health"]["get"]["responses"].update({"409": {}}))
 check_mutated("schema_removed", lambda d: d["components"]["schemas"].pop("Problem"))
 
 # Listing a built operation as pending is an error, and so is a typo; an empty list reports the probe missing.
@@ -121,7 +123,7 @@ def test_every_operation_has_summary_and_tag(document):
     assert list(tags) == ["Health", "Auth", "Users", "Tasks", "Exports", "Admin"]
     assert all(tags.values()), tags
     assert document["info"]["title"] == "Task Management API"
-    assert document["info"]["version"] == "1.0.0"
+    assert document["info"]["version"] == "1.1.0"
     assert document["info"]["description"].strip() and document["info"]["contact"]
 
 
@@ -166,9 +168,34 @@ def test_schemas_have_examples(document):
             assert schema.get("examples"), f"schema {name} has no example"
 
 
-def test_contract_is_a_copy_of_the_lab_3_contract():
-    original = (lab_dir(3) / "openapi.yaml").read_bytes()
-    assert (lab_dir(LAB) / "contract" / "openapi.yaml").read_bytes() == original
+def test_contract_is_the_lab_3_contract_plus_added_responses():
+    original = yaml.safe_load((lab_dir(3) / "openapi.yaml").read_text(encoding="utf-8"))
+    amended = yaml.safe_load((lab_dir(LAB) / "contract" / "openapi.yaml").read_text(encoding="utf-8"))
+    assert (original["info"]["version"], amended["info"]["version"]) == ("1.0.0", "1.1.0")
+    original["info"]["version"] = amended["info"]["version"]
+    added = 0
+    for path, item in amended["paths"].items():
+        for method, operation in item.items():
+            if method not in METHODS:
+                continue
+            before = original["paths"][path][method]["responses"]  # KeyError: an operation was removed
+            for status in [status for status in operation["responses"] if status not in before]:
+                entry = operation["responses"].pop(status)
+                assert entry in ({"$ref": "#/components/responses/TooManyRequests"},
+                                 {"$ref": "#/components/responses/ValidationFailed"}), (path, method, status)
+                assert status in ("422", "429")
+                added += 1
+    assert amended == original  # nothing else changed: operations, parameters, schemas, properties
+    assert added == 15
+
+
+def test_changelog_lists_the_added_statuses_and_the_api_version_matches(document):
+    changelog = (lab_dir(LAB) / "contract" / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## 1.1.0" in changelog and "## 1.0.0" in changelog
+    for operation in ("PUT /tasks/{task_id}", "POST /auth/login", "GET /tasks/exports/{export_id}/download"):
+        assert f"`{operation}`" in changelog, operation
+    contract = yaml.safe_load((lab_dir(LAB) / "contract" / "openapi.yaml").read_text(encoding="utf-8"))
+    assert document["info"]["version"] == contract["info"]["version"]  # the API implements this contract
 
 
 def test_pending_lists_only_the_readiness_probe():
@@ -187,6 +214,7 @@ def test_contract_check_passes(tools):
     ("name", "expected"),
     [
         ("path_removed", "MISSING  GET /tasks/{task_id}"),
+        ("status_undeclared", "ERRORS   GET /health: not in the contract: [409]"),
         ("path_added", "EXTRA    GET /extra"),
         ("error_removed", "ERRORS   GET /tasks: not documented: [401]"),
         ("success_changed", "SUCCESS  POST /tasks: contract [201], API [200]"),

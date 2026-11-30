@@ -12,7 +12,7 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running for th
 
 | File | Purpose |
 |---|---|
-| `app/main.py` | the API's front page: title, version `1.0.0`, description, contact, tag descriptions, and the two rules below |
+| `app/main.py` | the API's front page: title, version `1.1.0` (the contract version it implements), description, contact, tag descriptions, and the two rules below |
 | `app/core/openapi.py` | `operation_id` (the function's name in camelCase, so a generated client gets `listTasks()`), `document_problem_media_type` (renames every error answer to `application/problem+json`) and `location_header` |
 | `app/core/errors.py` | `PROBLEM_RESPONSES`, a table from status code to its documentation (the `Problem` model, a description, the `WWW-Authenticate` and `Retry-After` headers), and `problem_responses(404, 422)` to pick the ones a route can answer |
 | `app/schemas/common.py` | `Problem` (RFC 9457, with the optional `errors` list of `{field, message}`) and `HealthStatus`: models for the documentation only, the error handlers are unchanged |
@@ -20,9 +20,10 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running for th
 | `app/schemas/*.py` | an example on every schema (`json_schema_extra={"examples": [...]}`), shown in `/docs` and used for the Postman request bodies |
 | `scripts/export_openapi.py` | `python -m scripts.export_openapi` writes `openapi.json`: sorted keys, a final newline, no timestamps, no database and no server needed |
 | `openapi.json` | the generated document, committed; a test fails when it is out of date |
-| `contract/openapi.yaml` | a byte-for-byte copy of the lab 3 contract: the target. Never edited to make a check pass |
+| `contract/openapi.yaml` | the contract, version 1.1.0: the lab 3 contract plus exactly the response entries it forgot (see "What the check found"). `labs/lab-03-contract-design/` is untouched |
+| `contract/CHANGELOG.md` | what 1.1.0 added to 1.0.0, and why |
 | `contract/pending.txt` | contract operations that are not built yet, one `METHOD path` per line: here `GET /health/ready` (lab 19 builds it and empties the file) |
-| `scripts/contract_check.py` | `python -m scripts.contract_check contract/openapi.yaml openapi.json`: prints the differences and exits 1, or exits 0 |
+| `scripts/contract_check.py` | `python -m scripts.contract_check contract/openapi.yaml openapi.json`: strict, prints the differences and exits 1, or exits 0 |
 | `scripts/make_postman.py` | writes the Postman collection and environment from `openapi.json` (standard library only) |
 | `postman/` | `task-api.postman_collection.json` (v2.1: one request per operation, a folder per tag, bearer auth on the protected ones, a test script on login and refresh that stores the tokens) and `local.postman_environment.json` (`baseUrl` = `http://localhost:8000/api/v1`) |
 | `tests/test_openapi.py` | eight tests of the document: every operation has a written summary and a tag, operation ids are unique, every error answer is a `Problem`, the security scheme, examples, no demo routes, `openapi.json` is current, and `/docs` is served |
@@ -51,10 +52,11 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running for th
   placeholder `SECRET_KEY` first lets the settings load without a `.env`; the title is a constant, not a setting, so the file does
   not depend on the environment. The same code and the same file mean a change in `openapi.json` is always a change in the API.
 - **What the contract check compares.** The set of (method, path) (the contract's paths are relative to its server URL
-  `/api/v1`; the generated document has the prefix in the path, so it is stripped); each operation's success status; every
-  error status the contract declares; and the property names of every schema the contract names. Operations in
-  `pending.txt` are skipped and reported as pending; one that the API does build is an error, so the list cannot go stale.
-  Statuses the API documents beyond the contract and schemas only the API has are printed as `note`, never as a failure.
+  `/api/v1`; the generated document has the prefix in the path, so it is stripped); each operation's success status; its
+  error statuses, in both directions (a status the contract declares and the API does not document fails, and so does a
+  status the API documents and the contract does not declare); and the property names of every schema the contract names.
+  Operations in `pending.txt` are skipped and reported as pending; one that the API does build is an error, so the list
+  cannot go stale. Schemas only the API has are printed as `note`, never as a failure.
 - **Postman is generated, not drawn.** `make_postman.py` walks `openapi.json`: a folder per tag in the API's own order, a
   request per operation named by its summary, path parameters as Postman variables, query parameters (off until ticked), a body
   from the schema's example. The collection variables `baseUrl`, `access_token` and `refresh_token` are filled by the test
@@ -63,20 +65,30 @@ Docker Desktop (or Docker Engine with the Compose plugin) must be running for th
 
 ## What the check found
 
-The first run of the check on lab 15's API, before anything was documented, printed 18 differences. They fell into four kinds:
+The first run of the check on lab 15's API, before anything was documented, printed 18 differences. They are of three kinds.
+
+**1. Documentation only** (the API was right, it just did not say so):
 
 | Found | Resolved by |
 |---|---|
-| Fifteen operations declared none of the error statuses the contract promises (`401`, `404`, `409`, `403`, `429` on the routes that answer them), and the `Problem` schema did not exist | `PROBLEM_RESPONSES` and `problem_responses(...)` on every route; the `Problem` model |
+| Fifteen operations declared none of the error statuses the contract promises (`401`, `404`, `409`, `403`, `429`), and the `Problem` schema did not exist | `PROBLEM_RESPONSES` and `problem_responses(...)` on every route; the `Problem` model |
+| A route with validation answered `422` documented as `HTTPValidationError`, not a `Problem` | Every such route declares `422` itself and the media type is renamed; the old schema never appears |
 | `GET /health/ready` is in the contract, not in the API | Not built until lab 19: listed in `contract/pending.txt`. The check reports it as pending, and an error if the API ever builds it without the line being removed |
-| `HealthStatus` is in the contract (`status` only); the API had no such schema, and its body had two more fields, `app` and `environment` | A behaviour change, on purpose: `GET /health` answers `{"status": "ok"}` with `response_model=HealthStatus`. The two fields told every anonymous caller which environment this was and were never promised; `tests/test_health.py` changed with it |
-| Under the default, a route that had validation answered `422` with `HTTPValidationError`, not a `Problem` | Every such route declares `422` itself, and the media type is renamed; no test or client can see the old schema |
 
-The check also prints notes: the API documents statuses the contract never mentions. That is the contract being incomplete,
-not the API being wrong: `429` on every `/tasks` and `/tasks/exports` operation (the rate limiter is a dependency of both routers;
-the contract lists it on `GET /tasks` only), `422` on the id routes (`task_id` and `export_id` are validated to 1 to 2,147,483,647)
-and on login, refresh and logout (a malformed form or body). The contract was not edited; the check does not fail on them because
-they are true statements about what the API answers.
+**2. Behaviour that over-promised** (the API did more than the contract allowed):
+
+| Found | Resolved by |
+|---|---|
+| `HealthStatus` is in the contract (`status` only); the API had no such schema, and its body had two more fields, `app` and `environment` | The behaviour changed, on purpose: `GET /health` answers `{"status": "ok"}` with `response_model=HealthStatus`. The two fields told every anonymous caller which environment this was and were never promised; `tests/test_health.py` changed with it |
+
+**3. The contract was incomplete** (the API really answers these, the contract forgot them): once the documentation was right,
+the strict check still failed on eleven operations. `429` on every `/tasks` and `/tasks/exports` operation (the rate limiter
+is a dependency of both routers; lesson 13 came after the contract, which listed it on `GET /tasks` and login only) and `422`
+on the id routes (`task_id` and `export_id` are validated to 1 to 2,147,483,647) and on login, refresh and logout (a malformed
+form or body). Resolved by amending the contract in the open: `contract/openapi.yaml` is version 1.1.0, the lab 3 contract plus
+those 15 response entries and a new `info.version`, nothing else; `contract/CHANGELOG.md` lists each addition and why. The lab 3
+folder is untouched, and `checks/test_lab_16.py` proves that 1.1.0 differs from it only by the version and added `422` and `429`
+`$ref` entries. The API's own `version` is 1.1.0, the contract version it implements.
 
 ## Start it
 
@@ -104,7 +116,7 @@ uv run python -m scripts.make_postman
 uv run pytest
 ```
 
-The export prints `wrote openapi.json`. The check prints one `pending` line, the notes, and `OK: the API keeps the contract's
+The export prints `wrote openapi.json`. The check prints one `pending` line, three notes about schemas only the API has, and `OK: the API keeps the contract's
 promises`. The Postman script writes both files in `postman/`. The suite ends with about 142 passed and `Required test coverage
 of 85% reached` (`scripts/` is outside `--cov=app`). If port 5432 is already used on your machine, put `DB_PORT=5433` in `.env`
 before starting.
@@ -119,7 +131,7 @@ and run the commands above without `uv run`.
 - `/docs`: every operation has a written summary; open `GET /tasks/{task_id}`: `200`, `401`, `404`, `422` and `429`, all
   errors as `application/problem+json` with the `Problem` example. The Schemas section at the bottom lists no
   `HTTPValidationError`.
-- `openapi.json`: `"operationId": "listTasks"`, `"version": "1.0.0"`, and `"application/problem+json"` wherever an error is
+- `openapi.json`: `"operationId": "listTasks"`, `"version": "1.1.0"`, and `"application/problem+json"` wherever an error is
   described.
 - Import `postman/task-api.postman_collection.json` and `postman/local.postman_environment.json` in Postman and pick the
   environment "Task API (local)". Send "Create an account", then "Exchange email and password for a token pair": the test script
@@ -154,7 +166,7 @@ the API does, and the API still starts with it in place.
 
 | File | What it is |
 |---|---|
-| `starter/contract/openapi.yaml` | the lab 3 contract, copied unchanged |
+| `starter/contract/openapi.yaml`, `starter/contract/CHANGELOG.md` | contract 1.1.0 and its changelog; the lesson copies the lab 3 contract in first and these two on camera |
 | `starter/scripts/__init__.py`, `starter/scripts/contract_check.py`, `starter/scripts/make_postman.py` | the contract check and the Postman generator; the export script is typed |
 | `starter/app/core/openapi.py` | `operation_id`, `document_problem_media_type`, `location_header` |
 | `starter/app/api/v1/auth.py`, `users.py`, `admin.py`, `exports.py`, `health.py` | the routers with their summaries, descriptions and response descriptions, but without the error `responses`, which are typed |

@@ -6,7 +6,7 @@ openapi: 3.1.0
 # [typed: info-and-servers]
 info:
   title: Task Management API
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     The contract for the API this course builds. Paths are relative to the server URL,
     so /tasks here is /api/v1/tasks on the wire. Every error is application/problem+json.
@@ -78,6 +78,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /tasks/{task_id}:
     parameters:
@@ -97,6 +99,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     # [paste: task-put-patch-delete]
     put:
       tags: [Tasks]
@@ -121,6 +127,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     patch:
       tags: [Tasks]
       operationId: updateTask
@@ -144,6 +152,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     delete:
       tags: [Tasks]
       operationId: deleteTask
@@ -155,6 +165,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   # [paste: auth]
   /auth/register:
@@ -209,6 +223,8 @@ paths:
                 $ref: "#/components/schemas/TokenPair"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /auth/refresh:
@@ -232,6 +248,8 @@ paths:
                 $ref: "#/components/schemas/TokenPair"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /auth/logout:
     post:
       tags: [Auth]
@@ -249,6 +267,8 @@ paths:
           description: The refresh token is revoked. No body.
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 
   # [paste: users]
   /users/me:
@@ -286,6 +306,8 @@ paths:
                 $ref: "#/components/schemas/ExportRead"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /tasks/exports/{export_id}:
     parameters:
       - $ref: "#/components/parameters/ExportId"
@@ -304,6 +326,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /tasks/exports/{export_id}/download:
     parameters:
       - $ref: "#/components/parameters/ExportId"
@@ -324,6 +350,10 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   # [paste: admin]
   /admin/users:

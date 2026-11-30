@@ -85,5 +85,5 @@ def test_the_committed_openapi_json_is_what_the_app_generates():
 
 
 async def test_the_document_and_the_docs_pages_are_served(client: httpx.AsyncClient):
-    assert (await client.get("/openapi.json")).json()["info"]["version"] == "1.0.0"
+    assert (await client.get("/openapi.json")).json()["info"]["version"] == "1.1.0"
     assert (await client.get("/docs")).status_code == 200

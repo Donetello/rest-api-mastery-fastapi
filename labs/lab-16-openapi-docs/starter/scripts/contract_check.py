@@ -2,9 +2,10 @@
 
 Usage: python -m scripts.contract_check CONTRACT.yaml DOCUMENT.json
 
-Compared: the set of (method, path); each operation's success status; the error statuses the
-contract declares (the API may document more: that is a note, not a failure); and the property
-names of every schema the contract names. Operations listed in pending.txt next to the contract
+Compared: the set of (method, path); each operation's success status; its error statuses, in both
+directions (a status the contract declares and the API does not document fails, and so does a
+status the API documents and the contract does not declare); and the property names of every
+schema the contract names. Operations listed in pending.txt next to the contract
 (one "METHOD path" per line, "#" starts a comment) are not built yet: they are skipped and
 reported as pending, and listing one the API does build is an error.
 
@@ -92,7 +93,7 @@ def compare_operations(
             report.differences.append(f"ERRORS   {label(operation)}: not documented: {missing}")
         if built_errors - promised_errors:
             extra = sorted(built_errors - promised_errors)
-            report.notes.append(f"{label(operation)}: documents {extra} beyond the contract")
+            report.differences.append(f"ERRORS   {label(operation)}: not in the contract: {extra}")
     return report
 
 

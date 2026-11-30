@@ -35,7 +35,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     app = FastAPI(
         title="Task Management API",
-        version="1.0.0",
+        version="1.1.0",
         description=DESCRIPTION,
         contact={"name": "Task API course", "url": "https://taskapi.example/support"},
         openapi_tags=TAGS,

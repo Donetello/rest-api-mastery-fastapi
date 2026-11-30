@@ -1,0 +1,1 @@
+# Contract operations the API does not build yet. None: lab 19 added GET /health/ready.

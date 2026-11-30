@@ -1,0 +1,48 @@
+# The same requests as the curl commands in the lab walkthrough, for an editor's REST client
+# (VS Code "REST Client", JetBrains HTTP Client). Start the server first: python server.py
+# Run them top to bottom: the ids and the ETag below assume the first note you create gets id 1.
+
+@host = http://127.0.0.1:8000
+
+### Is the server up?
+GET {{host}}/health
+
+### List notes (empty at first)
+GET {{host}}/notes
+
+### Create a note: answers 201 with a Location header
+POST {{host}}/notes
+Content-Type: application/json
+
+{"text": "milk"}
+
+### Read one note: look for the ETag header
+GET {{host}}/notes/1
+
+### Same note as plain text (content negotiation)
+GET {{host}}/notes/1
+Accept: text/plain
+
+### All notes as plain text
+GET {{host}}/notes
+Accept: text/plain
+
+### A format the server cannot make: 406
+GET {{host}}/notes
+Accept: image/png
+
+### A method the path does not support: 405 and an Allow header
+PATCH {{host}}/notes
+
+### Conditional GET: 304 and no body when the ETag still matches (use the ETag from the GET above)
+GET {{host}}/notes/1
+If-None-Match: "4f132477f822229d"
+
+### HEAD: the same headers as GET, but no body
+HEAD {{host}}/notes/1
+
+### Break it: invalid JSON answers 400 (a 500 until you add the check)
+POST {{host}}/notes
+Content-Type: application/json
+
+{oops

@@ -1,0 +1,52 @@
+# Lives at .github/workflows/ci.yml in YOUR repository's root. GitHub never runs a workflow from a sub-folder.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read  # every job gets read-only access unless it asks for more
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}  # never cancel a run that may be publishing
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: taskapi
+          POSTGRES_PASSWORD: taskapi
+          POSTGRES_DB: taskapi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U taskapi -d taskapi"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked
+      # The test session creates taskapi_test and migrates it; the coverage gate (85%) is in pyproject.toml.
+      - run: uv run pytest
+      - run: uv run python -m scripts.contract_check contract/openapi.yaml openapi.json

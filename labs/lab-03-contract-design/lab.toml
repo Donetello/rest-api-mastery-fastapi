@@ -1,0 +1,4 @@
+[check]
+mode = "script"
+command = ["python", "serve.py"]
+health = "/openapi.yaml"

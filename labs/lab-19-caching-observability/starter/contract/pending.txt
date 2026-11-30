@@ -1,0 +1,2 @@
+# Contract operations the API does not build yet. Lab 19 adds the route and empties this file.
+GET /health/ready
